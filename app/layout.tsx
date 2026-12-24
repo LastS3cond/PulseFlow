@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Trajectory — Protocol Discipline Engine",
-  description: "Objective Deep Work Telemetry & Protocol Discipline Engine",
+  title: "Hebb — Habit Recovery",
+  description: "Calm, evidence-based habit recovery and pattern tracking",
   manifest: "/manifest.json",
   icons: {
     icon: "/icon.svg",
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090a0f",
+  themeColor: "#1f6849",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -25,8 +25,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="bg-bg text-main antialiased selection:bg-accent/30 selection:text-white">
+    <html lang="en">
+      <body className="antialiased selection:bg-emerald-700/25">
         {children}
       </body>
     </html>

@@ -5,10 +5,13 @@ import { formatReadableDate } from "@/lib/hebb/engine";
 import type { HabitTrack, HebbDayRecord, HebbSnapshot } from "@/lib/hebb/types";
 import { bandColor, computeLocalPatternSummary, monthShortFromIso } from "@/lib/hebb/ui";
 
+import { FREE_INSIGHTS_DAYS } from "@/lib/hebb/data";
+
 interface InsightsTabViewProps {
   habit: HabitTrack;
   records: HebbDayRecord[];
   snapshot: HebbSnapshot;
+  isPlus?: boolean;
   onSelectDay: (iso: string) => void;
 }
 
@@ -16,12 +19,18 @@ export function InsightsTabView({
   habit,
   records,
   snapshot,
+  isPlus = false,
   onSelectDay,
 }: InsightsTabViewProps) {
   const [sleepFilterShort, setSleepFilterShort] = useState(false);
 
+  const scopedRecords = useMemo(
+    () => (isPlus ? records : records.slice(-FREE_INSIGHTS_DAYS)),
+    [isPlus, records]
+  );
+
   const calendarWeeks = useMemo(() => {
-    const slice = records.slice(-84);
+    const slice = scopedRecords.slice(-84);
     const totalCols = 12;
     const padCount = Math.max(0, totalCols * 7 - slice.length);
     const padded: Array<HebbDayRecord | null> = [
@@ -45,13 +54,13 @@ export function InsightsTabView({
       }
     }
     return { weeks, labels };
-  }, [records]);
+  }, [scopedRecords]);
 
   const analytics = useMemo(() => {
     const bins = new Array(24).fill(0);
     const triggerCounts = new Map<string, number>();
 
-    for (const r of records) {
+    for (const r of scopedRecords) {
       if (r.band === "clean") continue;
       const isShortSleep = (r.sleepHours ?? 7.5) < 6.0;
       const hr = r.hourLogged ?? 23;
@@ -69,11 +78,11 @@ export function InsightsTabView({
       .slice(0, 4);
     const maxTrigger = topTriggers[0]?.[1] || 1;
     return { bins, maxBin, topTriggers, maxTrigger };
-  }, [records, sleepFilterShort]);
+  }, [scopedRecords, sleepFilterShort]);
 
   const substanceStats = useMemo(() => {
     if (habit.domain !== "substance") return null;
-    const cleanDays = records.filter((r) => r.band === "clean").length;
+    const cleanDays = scopedRecords.filter((r) => r.band === "clean").length;
     const avgDaily = habit.id === "alcohol" ? 1.8 : 4.0;
     const unitsAvoided = Math.round(cleanDays * avgDaily);
     return {
@@ -81,18 +90,25 @@ export function InsightsTabView({
       kcal: Math.round(unitsAvoided * (habit.unitCalories || 0)),
       unitsAvoided,
     };
-  }, [habit, records]);
+  }, [habit, scopedRecords]);
 
   const localSummary = useMemo(
-    () => computeLocalPatternSummary(habit, records),
-    [habit, records]
+    () => computeLocalPatternSummary(habit, scopedRecords),
+    [habit, scopedRecords]
   );
 
   return (
     <div className="px-5 pt-4 pb-6 space-y-5">
-      <p className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-        {habit.name} · {records.length} days tracked
-      </p>
+      <div className="flex items-baseline justify-between gap-2 text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
+        <span>
+          {habit.name} · {scopedRecords.length} {scopedRecords.length === 1 ? "day" : "days"} shown
+        </span>
+        {!isPlus && (
+          <span style={{ color: "var(--hebb-ink-tertiary)" }}>
+            Free · Last 90d
+          </span>
+        )}
+      </div>
 
       {/* Key Metrics Row */}
       <div

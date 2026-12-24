@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 
 interface AppearanceSheetProps {
   open: boolean;
+  isPlus?: boolean;
   themePref: ThemePreference;
   artwork: ArtworkStyle;
   onChangeTheme: (pref: ThemePreference) => void;
@@ -16,6 +17,7 @@ interface AppearanceSheetProps {
 
 export function AppearanceSheet({
   open,
+  isPlus = false,
   themePref,
   artwork,
   onChangeTheme,
@@ -114,11 +116,14 @@ export function AppearanceSheet({
               }}
             >
               {ARTWORK_STYLES.map((item) => {
-                const active = item.id === artwork;
+                const locked = !isPlus && item.tier === "Plus";
+                const active = item.id === artwork && !locked;
                 return (
                   <label
                     key={item.id}
-                    className="flex items-center gap-3 px-3.5 py-2.5 cursor-pointer select-none"
+                    className={`flex items-center gap-3 px-3.5 py-2.5 select-none ${
+                      locked ? "opacity-65 cursor-not-allowed" : "cursor-pointer"
+                    }`}
                     style={{
                       borderColor: "var(--hebb-border)",
                       backgroundColor: active ? "var(--hebb-surface-recessed)" : "transparent",
@@ -129,16 +134,32 @@ export function AppearanceSheet({
                       name="sheet-scene"
                       value={item.id}
                       checked={active}
-                      onChange={() => onChangeArtwork(item.id)}
+                      disabled={locked}
+                      onChange={() => {
+                        if (!locked) onChangeArtwork(item.id);
+                      }}
                       className="w-4 h-4 shrink-0 accent-emerald-700"
                     />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium leading-tight">{item.name}</span>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="block text-sm font-medium leading-tight">{item.name}</span>
+                        {locked && (
+                          <span
+                            className="px-1.5 py-0.5 rounded border text-[10px] font-medium shrink-0"
+                            style={{
+                              borderColor: "var(--hebb-border)",
+                              color: "var(--hebb-ink-tertiary)",
+                            }}
+                          >
+                            Plus
+                          </span>
+                        )}
+                      </span>
                       <span
                         className="block text-xs leading-snug mt-0.5"
                         style={{ color: "var(--hebb-ink-secondary)" }}
                       >
-                        {item.desc}
+                        {locked ? "Included in Hebb Plus" : item.desc}
                       </span>
                     </span>
                   </label>

@@ -77,6 +77,87 @@ export const TOP_35_GAMBLING_DOMAINS: string[] = [
   "polymarket.com",
 ];
 
+export const FREE_HABIT_IDS = new Set(["pornography", "gambling"]);
+export const FREE_ARTWORK_IDS = new Set<ArtworkStyle>(["valley_path"]);
+export const FREE_MAX_CUSTOM_DOMAINS = 15;
+export const FREE_MAX_LOCK_HOURS = 24;
+export const FREE_INSIGHTS_DAYS = 90;
+
+export function createProductionHabits(): HabitTrack[] {
+  return [
+    {
+      id: "pornography",
+      name: "Pornography",
+      domain: "behavioral",
+      bandCount: 4,
+      customBandLabels: {
+        clean: "Clear",
+        amber: "Drift",
+        red: "Slip",
+        red_plus: "Escalated",
+      },
+      ifCue: "Late night & phone in bed",
+      thenAction: "60s breath + leave phone in kitchen",
+      wakeRolloverHour: 6,
+      records: [],
+    },
+    {
+      id: "gambling",
+      name: "Gambling",
+      domain: "behavioral",
+      bandCount: 4,
+      customBandLabels: {
+        clean: "Clear",
+        amber: "Checked odds",
+        red: "Placed bet",
+        red_plus: "Chased loss",
+      },
+      ifCue: "Weekend game thread spikes urge",
+      thenAction: "Enable 24h lock + step outside 5 min",
+      wakeRolloverHour: 6,
+      records: [],
+    },
+    {
+      id: "alcohol",
+      name: "Alcohol",
+      domain: "substance",
+      bandCount: 3,
+      customBandLabels: {
+        clean: "Clear",
+        amber: "Within limit",
+        red: "Over limit",
+        red_plus: "Heavy binge",
+      },
+      ifCue: "Post-work tension at 6:00 PM",
+      thenAction: "Cold water + sparkling lime first",
+      wakeRolloverHour: 6,
+      unitLabel: "drinks",
+      unitCost: 11,
+      unitCalories: 150,
+      records: [],
+    },
+    {
+      id: "nicotine",
+      name: "Nicotine",
+      domain: "substance",
+      bandCount: 3,
+      customBandLabels: {
+        clean: "Clear",
+        amber: "Craving peak",
+        red: "Used",
+        red_plus: "Chain use",
+      },
+      ifCue: "Mid-afternoon stress dip",
+      thenAction: "30s cold face rinse + brisk walk",
+      wakeRolloverHour: 6,
+      unitLabel: "pouches",
+      unitCost: 1.5,
+      unitCalories: 0,
+      records: [],
+    },
+  ];
+}
+
 export function createInitialHabits(): HabitTrack[] {
   const gamblingRecords = generateScenarioRecords("day30_clean").map((r, idx, arr) => {
     const revIdx = arr.length - 1 - idx;

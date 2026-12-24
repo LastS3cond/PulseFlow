@@ -8,7 +8,6 @@ import type {
   HebbDayRecord,
   HebbSnapshot,
   ResearchStudy,
-  ScenarioPreset,
   ThemeMode,
 } from "@/lib/hebb/types";
 import { bandColor, MILESTONES } from "@/lib/hebb/ui";
@@ -19,7 +18,6 @@ interface HomeTabViewProps {
   habit: HabitTrack;
   records: HebbDayRecord[];
   snapshot: HebbSnapshot;
-  scenario: ScenarioPreset;
   artwork: ArtworkStyle;
   theme: ThemeMode;
   reversionPulseAt: number | null;
@@ -50,7 +48,6 @@ export function HomeTabView({
   habit,
   records,
   snapshot,
-  scenario,
   artwork,
   theme,
   reversionPulseAt,
@@ -89,14 +86,10 @@ export function HomeTabView({
   const heroTitle =
     records.length === 0
       ? "A fresh start"
-      : scenario === "fail_every_day"
-      ? "Start again gently"
-      : scenario === "fail_every_7d"
-      ? "Holding steady"
-      : snapshot.cleanStreakDays === 1
-      ? "1 day clear"
       : snapshot.cleanStreakDays === 0
       ? "New day tomorrow"
+      : snapshot.cleanStreakDays === 1
+      ? "1 day clear"
       : `${snapshot.cleanStreakDays} days clear`;
 
   const heroSubtitle =

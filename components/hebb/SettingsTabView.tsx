@@ -1,36 +1,26 @@
 "use client";
 
 import React, { useState } from "react";
-import type { Band, HabitTrack, ScenarioPreset } from "@/lib/hebb/types";
+import type { VaultStatus } from "@/app/actions/vault";
+import type { Band, HabitTrack } from "@/lib/hebb/types";
 import {
-  ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
   Download,
   KeyRound,
-  LogOut,
+  Lock,
   Shield,
   Trash2,
+  UploadCloud,
 } from "lucide-react";
 
-type SettingsView = "root" | "tiers" | "billing" | "account" | "privacy" | "demo";
-
-const SCENARIO_OPTIONS: Array<{ id: ScenarioPreset; label: string }> = [
-  { id: "realistic_90d", label: "Realistic 90 days" },
-  { id: "day0_fresh", label: "Day 0 (Fresh start)" },
-  { id: "day30_clean", label: "30 days clear" },
-  { id: "day90_archival", label: "90 days clear" },
-  { id: "slip_after_60d", label: "60 clear → 1 slip" },
-  { id: "fail_every_7d", label: "Slip every 7 days (182d)" },
-  { id: "fail_every_day", label: "Slip every day (90d)" },
-];
+type SettingsView = "root" | "tiers" | "billing" | "vault" | "account" | "privacy";
 
 export interface SettingsTabViewProps {
   habit: HabitTrack;
-  scenario: ScenarioPreset;
-  hasLiveData: boolean;
-  useLiveData: boolean;
-  isPlusSubscribed: boolean;
+  isPlus: boolean;
+  dbConnected: boolean;
+  vaultStatus: VaultStatus;
   reviewsCompleted: number;
   storeDiaryNotes: boolean;
   crashDiagnostics: boolean;
@@ -43,18 +33,13 @@ export interface SettingsTabViewProps {
   onToggleStoreDiary: (val: boolean) => void;
   onToggleCrashDiagnostics: (val: boolean) => void;
   onToggleReminder: (key: "weekly" | "stealth" | "evening", val: boolean) => void;
-  onTogglePlus: () => void;
-  onRestorePurchases: () => void;
+  onOpenVaultExport: () => void;
+  onOpenVaultImport: () => void;
+  onOpenVaultSetup: () => void;
   onExportJson: () => void;
   onExportCsv: () => void;
   onClearDiaryNotesOnly: () => void;
-  onDeleteAccount: () => void;
-  onPasswordUpdated: (msg: string) => void;
-  onSignOutAllDevices: () => void;
-  onSelectScenario: (s: ScenarioPreset) => void;
-  onToggleLiveData: () => void;
-  onOpenOnboarding: () => void;
-  onSwitchToClassic: () => void;
+  onDeleteWorkspaceData: () => void;
 }
 
 function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
@@ -82,75 +67,11 @@ function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
   );
 }
 
-function ToggleRow({
-  label,
-  sublabel,
-  checked,
-  disabled,
-  badge,
-  onChange,
-}: {
-  label: string;
-  sublabel?: string;
-  checked: boolean;
-  disabled?: boolean;
-  badge?: string;
-  onChange: () => void;
-}) {
-  return (
-    <div className="py-3 flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">{label}</span>
-          {badge && (
-            <span
-              className="px-1.5 py-0.5 rounded border text-[10px] font-medium"
-              style={{
-                borderColor: "var(--hebb-border)",
-                color: "var(--hebb-ink-tertiary)",
-              }}
-            >
-              {badge}
-            </span>
-          )}
-        </div>
-        {sublabel && (
-          <div className="text-xs mt-0.5" style={{ color: "var(--hebb-ink-secondary)" }}>
-            {sublabel}
-          </div>
-        )}
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        disabled={disabled}
-        onClick={onChange}
-        className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-45"
-        style={{
-          backgroundColor: checked ? "var(--hebb-green)" : "var(--hebb-surface-recessed)",
-          borderColor: checked ? "var(--hebb-green)" : "var(--hebb-border)",
-        }}
-      >
-        <span
-          className="inline-block h-4 w-4 rounded-full shadow-sm transition-transform"
-          style={{
-            backgroundColor: checked ? "var(--hebb-surface-elevated)" : "var(--hebb-ink-tertiary)",
-            transform: checked ? "translateX(22px)" : "translateX(3px)",
-          }}
-        />
-      </button>
-    </div>
-  );
-}
-
 export function SettingsTabView({
   habit,
-  scenario,
-  hasLiveData,
-  useLiveData,
-  isPlusSubscribed,
+  isPlus,
+  dbConnected,
+  vaultStatus,
   reviewsCompleted,
   storeDiaryNotes,
   crashDiagnostics,
@@ -163,29 +84,15 @@ export function SettingsTabView({
   onToggleStoreDiary,
   onToggleCrashDiagnostics,
   onToggleReminder,
-  onTogglePlus,
-  onRestorePurchases,
+  onOpenVaultExport,
+  onOpenVaultImport,
+  onOpenVaultSetup,
   onExportJson,
   onExportCsv,
   onClearDiaryNotesOnly,
-  onDeleteAccount,
-  onPasswordUpdated,
-  onSignOutAllDevices,
-  onSelectScenario,
-  onToggleLiveData,
-  onOpenOnboarding,
-  onSwitchToClassic,
+  onDeleteWorkspaceData,
 }: SettingsTabViewProps) {
   const [view, setView] = useState<SettingsView>("root");
-
-  // Account security form state
-  const [currentPw, setCurrentPw] = useState("");
-  const [newPw, setNewPw] = useState("");
-  const [confirmPw, setConfirmPw] = useState("");
-  const [pwError, setPwError] = useState<string | null>(null);
-  const [confirmSignOutAll, setConfirmSignOutAll] = useState(false);
-
-  // Erasure confirmation state
   const [confirmClearNotes, setConfirmClearNotes] = useState(false);
   const [deleteStep, setDeleteStep] = useState(false);
   const [deleteInput, setDeleteInput] = useState("");
@@ -194,39 +101,16 @@ export function SettingsTabView({
 
   const goRoot = () => {
     setView("root");
-    setPwError(null);
-    setConfirmSignOutAll(false);
     setConfirmClearNotes(false);
     setDeleteStep(false);
     setDeleteInput("");
-  };
-
-  const handlePasswordSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentPw) {
-      setPwError("Enter your current password.");
-      return;
-    }
-    if (newPw.length < 12) {
-      setPwError("Use at least 12 characters.");
-      return;
-    }
-    if (newPw !== confirmPw) {
-      setPwError("Passwords do not match.");
-      return;
-    }
-    setPwError(null);
-    setCurrentPw("");
-    setNewPw("");
-    setConfirmPw("");
-    onPasswordUpdated("Password updated (demo)");
   };
 
   const handleConfirmDelete = () => {
     if (deleteInput.trim().toUpperCase() !== "DELETE") return;
     setDeleteStep(false);
     setDeleteInput("");
-    onDeleteAccount();
+    onDeleteWorkspaceData();
     setView("root");
   };
 
@@ -278,7 +162,7 @@ export function SettingsTabView({
                 <div>
                   <div className="text-sm font-medium">Severity tiers</div>
                   <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                    Customize count and labels
+                    3 or 4 preset tiers{isPlus ? " · custom labels" : ""}
                   </div>
                 </div>
                 <span
@@ -364,16 +248,14 @@ export function SettingsTabView({
                 <div>
                   <div className="text-sm font-medium">Plan &amp; billing</div>
                   <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                    Trial, voucher, Plus features
+                    Included in v1 Free · Plus roadmap
                   </div>
                 </div>
                 <span
                   className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
-                  style={{
-                    color: isPlusSubscribed ? "var(--hebb-green)" : "var(--hebb-ink-tertiary)",
-                  }}
+                  style={{ color: "var(--hebb-green)" }}
                 >
-                  {isPlusSubscribed ? "Hebb Plus" : "Free"}
+                  {isPlus ? "Hebb Plus" : "Free · v1"}
                   <ChevronRight className="w-4 h-4" />
                 </span>
               </button>
@@ -385,7 +267,47 @@ export function SettingsTabView({
               className="text-[11px] font-semibold uppercase tracking-wider px-0.5"
               style={{ color: "var(--hebb-ink-tertiary)" }}
             >
-              Account &amp; legal
+              Encrypted Vault
+            </h2>
+            <div
+              className="divide-y rounded-lg border px-3.5"
+              style={{
+                borderColor: "var(--hebb-border)",
+                backgroundColor: "var(--hebb-surface-elevated)",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setView("vault")}
+                className="w-full py-3 flex items-center justify-between gap-3 text-left"
+              >
+                <div>
+                  <div className="text-sm font-medium">Vault export &amp; keys</div>
+                  <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
+                    Password-locked RSA-OAEP archive
+                  </div>
+                </div>
+                <span
+                  className="inline-flex items-center gap-1 text-xs shrink-0"
+                  style={{
+                    color: vaultStatus.initialized
+                      ? "var(--hebb-green)"
+                      : "var(--hebb-ink-tertiary)",
+                  }}
+                >
+                  {vaultStatus.initialized ? "Active" : "Not set"}
+                  <ChevronRight className="w-4 h-4" />
+                </span>
+              </button>
+            </div>
+          </section>
+
+          <section className="space-y-1.5">
+            <h2
+              className="text-[11px] font-semibold uppercase tracking-wider px-0.5"
+              style={{ color: "var(--hebb-ink-tertiary)" }}
+            >
+              Workspace &amp; legal
             </h2>
             <div
               className="divide-y rounded-lg border px-3.5"
@@ -400,9 +322,9 @@ export function SettingsTabView({
                 className="w-full py-3 flex items-center justify-between gap-3 text-left"
               >
                 <div>
-                  <div className="text-sm font-medium">Account &amp; security</div>
+                  <div className="text-sm font-medium">Workspace &amp; reset</div>
                   <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                    Password, sessions, deletion
+                    Sync status and data reset
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4" style={{ color: "var(--hebb-ink-tertiary)" }} />
@@ -418,36 +340,6 @@ export function SettingsTabView({
                   <div className="text-sm font-medium">Privacy, data &amp; legal</div>
                   <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
                     GDPR, CCPA, exports, policy
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4" style={{ color: "var(--hebb-ink-tertiary)" }} />
-              </button>
-            </div>
-          </section>
-
-          <section className="space-y-1.5">
-            <h2
-              className="text-[11px] font-semibold uppercase tracking-wider px-0.5"
-              style={{ color: "var(--hebb-ink-tertiary)" }}
-            >
-              Preview
-            </h2>
-            <div
-              className="divide-y rounded-lg border px-3.5"
-              style={{
-                borderColor: "var(--hebb-border)",
-                backgroundColor: "var(--hebb-surface-elevated)",
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setView("demo")}
-                className="w-full py-3 flex items-center justify-between gap-3 text-left"
-              >
-                <div>
-                  <div className="text-sm font-medium">Demo &amp; preview tools</div>
-                  <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                    Scenarios, onboarding, Classic UI
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4" style={{ color: "var(--hebb-ink-tertiary)" }} />
@@ -503,8 +395,21 @@ export function SettingsTabView({
           </fieldset>
 
           <div className="space-y-2.5">
-            <div className="text-xs font-medium" style={{ color: "var(--hebb-ink-secondary)" }}>
-              Tier labels
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium" style={{ color: "var(--hebb-ink-secondary)" }}>
+                Tier labels
+              </span>
+              {!isPlus && (
+                <span
+                  className="px-1.5 py-0.5 rounded border text-[10px] font-medium"
+                  style={{
+                    borderColor: "var(--hebb-border)",
+                    color: "var(--hebb-ink-tertiary)",
+                  }}
+                >
+                  Plus
+                </span>
+              )}
             </div>
             {(["clean", "amber", "red", ...(habit.bandCount === 4 ? ["red_plus"] : [])] as Band[]).map(
               (b) => (
@@ -520,10 +425,13 @@ export function SettingsTabView({
                   </span>
                   <input
                     value={habit.customBandLabels[b]}
-                    onChange={(e) =>
-                      onUpdateLabels({ ...habit.customBandLabels, [b]: e.target.value })
-                    }
-                    className="w-full min-h-[38px] px-3 rounded-lg border text-sm focus:outline-none focus:ring-1 focus:ring-emerald-600/50"
+                    disabled={!isPlus}
+                    onChange={(e) => {
+                      if (isPlus) {
+                        onUpdateLabels({ ...habit.customBandLabels, [b]: e.target.value });
+                      }
+                    }}
+                    className="w-full min-h-[38px] px-3 rounded-lg border text-sm focus:outline-none focus:ring-1 focus:ring-emerald-600/50 disabled:opacity-60 disabled:cursor-not-allowed"
                     style={{
                       borderColor: "var(--hebb-border)",
                       backgroundColor: "var(--hebb-surface-elevated)",
@@ -532,6 +440,11 @@ export function SettingsTabView({
                   />
                 </label>
               )
+            )}
+            {!isPlus && (
+              <p className="text-[11px]" style={{ color: "var(--hebb-ink-tertiary)" }}>
+                Custom tier labels unlock in Hebb Plus.
+              </p>
             )}
           </div>
         </div>
@@ -545,17 +458,61 @@ export function SettingsTabView({
           <div
             className="rounded-lg border p-4 space-y-3 text-xs"
             style={{
-              borderColor: isPlusSubscribed ? "var(--hebb-green)" : "var(--hebb-border)",
+              borderColor: "var(--hebb-green)",
               backgroundColor: "var(--hebb-surface-elevated)",
             }}
           >
             <div className="flex items-baseline justify-between gap-2">
               <div>
-                <div className="text-sm font-semibold">
-                  {isPlusSubscribed ? "Hebb Plus" : "Free plan"}
-                </div>
+                <div className="text-sm font-semibold">Free plan · v1</div>
                 <div style={{ color: "var(--hebb-ink-secondary)" }}>
-                  {isPlusSubscribed ? "Demo trial active" : "Core tracking & SOS free forever"}
+                  Core recovery &amp; SOS free forever
+                </div>
+              </div>
+              <span
+                className="tabular-nums font-semibold"
+                style={{ color: "var(--hebb-green)" }}
+              >
+                $0
+              </span>
+            </div>
+
+            <div
+              className="pt-3 border-t space-y-1.5"
+              style={{ borderColor: "var(--hebb-border)", color: "var(--hebb-ink-secondary)" }}
+            >
+              <div className="text-[11px] font-semibold uppercase tracking-wider pb-0.5" style={{ color: "var(--hebb-ink-tertiary)" }}>
+                Included in Free (v1)
+              </div>
+              {[
+                "2 active habits (Pornography, Gambling)",
+                "3 or 4 preset severity tiers",
+                "90-day insights & on-device pattern summary",
+                "SOS breathing & verified helplines",
+                "24h strict lock & 15 custom blocked sites",
+                "Valley Path scene + System/Light/Dark",
+                "Password-locked Encrypted Vault export",
+              ].map((item) => (
+                <div key={item} className="flex items-center justify-between gap-2">
+                  <span>{item}</span>
+                  <span style={{ color: "var(--hebb-green)" }}>Included</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div
+            className="rounded-lg border p-4 space-y-3 text-xs"
+            style={{
+              borderColor: "var(--hebb-border)",
+              backgroundColor: "var(--hebb-surface-elevated)",
+            }}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <div>
+                <div className="text-sm font-semibold">Hebb Plus (coming in v3)</div>
+                <div style={{ color: "var(--hebb-ink-secondary)" }}>
+                  Optional upgrade — never blocks recovery tools
                 </div>
               </div>
               <span className="tabular-nums font-medium" style={{ color: "var(--hebb-ink-secondary)" }}>
@@ -564,21 +521,21 @@ export function SettingsTabView({
             </div>
 
             <div
-              className="pt-3 border-t space-y-2"
+              className="pt-3 border-t space-y-1.5"
               style={{ borderColor: "var(--hebb-border)", color: "var(--hebb-ink-secondary)" }}
             >
-              <div className="flex items-center justify-between">
-                <span>Unlimited blocked sites</span>
-                <span style={{ color: "var(--hebb-green)" }}>Plus</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Custom scenes &amp; Encrypted DNS</span>
-                <span style={{ color: "var(--hebb-green)" }}>Plus</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Accountability partner lock</span>
-                <span style={{ color: "var(--hebb-green)" }}>Plus</span>
-              </div>
+              {[
+                "Unlimited habits & custom tier labels",
+                "Coastal Rail & Neural Horizon scenes",
+                "All-time insights history",
+                "Encrypted DNS & partner unlock",
+                "48h–7d strict locks & unlimited sites",
+              ].map((item) => (
+                <div key={item} className="flex items-center justify-between gap-2">
+                  <span>{item}</span>
+                  <span style={{ color: "var(--hebb-ink-tertiary)" }}>Plus</span>
+                </div>
+              ))}
             </div>
 
             <div
@@ -592,139 +549,63 @@ export function SettingsTabView({
                 className="tabular-nums"
                 style={{ color: voucherReady ? "var(--hebb-green)" : "var(--hebb-ink-tertiary)" }}
               >
-                {voucherReady ? "$2.99/mo unlocked" : "$2.99/mo at 4/4"}
+                {voucherReady ? "$2.99/mo eligible in v3" : "$2.99/mo at 4/4"}
               </strong>
             </div>
 
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={onTogglePlus}
-                className="flex-1 min-h-[40px] rounded-lg text-xs font-semibold border"
-                style={{
-                  backgroundColor: isPlusSubscribed ? "transparent" : "var(--hebb-green)",
-                  borderColor: isPlusSubscribed ? "var(--hebb-border)" : "var(--hebb-green)",
-                  color: isPlusSubscribed ? "var(--hebb-ink)" : "var(--hebb-surface-elevated)",
-                }}
-              >
-                {isPlusSubscribed ? "Cancel Plus" : "Start 14-day free trial"}
-              </button>
-              <button
-                type="button"
-                onClick={onRestorePurchases}
-                className="min-h-[40px] px-3 rounded-lg text-xs font-medium border"
-                style={{ borderColor: "var(--hebb-border)", color: "var(--hebb-ink-secondary)" }}
-              >
-                Restore
-              </button>
+            <div
+              className="rounded-lg border px-3 py-2 text-center font-medium"
+              style={{
+                borderColor: "var(--hebb-border)",
+                backgroundColor: "var(--hebb-surface-recessed)",
+                color: "var(--hebb-ink-secondary)",
+              }}
+            >
+              Free plan active · Plus billing launches in v3
             </div>
           </div>
         </div>
       )}
 
-      {/* ==================== SUB-VIEW: ACCOUNT & SECURITY ==================== */}
-      {view === "account" && (
+      {/* ==================== SUB-VIEW: ENCRYPTED VAULT ==================== */}
+      {view === "vault" && (
         <div className="space-y-5">
-          <SubHeader title="Account & security" onBack={goRoot} />
+          <SubHeader title="Encrypted Vault" onBack={goRoot} />
 
           <div
-            className="rounded-lg border px-3.5 py-3 text-xs space-y-0.5"
+            className="rounded-lg border px-3.5 py-3 text-xs space-y-1"
             style={{
-              borderColor: "var(--hebb-border)",
-              backgroundColor: "var(--hebb-surface-elevated)",
-            }}
-          >
-            <div className="font-medium text-sm">demo@hebb.local</div>
-            <div style={{ color: "var(--hebb-ink-tertiary)" }}>Local demo session</div>
-          </div>
-
-          <form
-            onSubmit={handlePasswordSubmit}
-            className="rounded-lg border p-3.5 space-y-3"
-            style={{
-              borderColor: "var(--hebb-border)",
+              borderColor: vaultStatus.initialized ? "var(--hebb-green)" : "var(--hebb-border)",
               backgroundColor: "var(--hebb-surface-elevated)",
             }}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium inline-flex items-center gap-1.5">
-                <KeyRound className="w-4 h-4" style={{ color: "var(--hebb-slate)" }} />
-                Reset password
-              </h3>
-              <button
-                type="button"
-                onClick={() => onPasswordUpdated("Password reset email sent (demo)")}
-                className="text-xs underline underline-offset-2"
-                style={{ color: "var(--hebb-slate)" }}
+              <span className="text-sm font-medium inline-flex items-center gap-1.5">
+                <Lock
+                  className="w-4 h-4"
+                  style={{
+                    color: vaultStatus.initialized
+                      ? "var(--hebb-green)"
+                      : "var(--hebb-ink-tertiary)",
+                  }}
+                />
+                {vaultStatus.initialized ? "Vault initialized" : "Vault not initialized"}
+              </span>
+              <span
+                className="text-[11px] font-medium"
+                style={{
+                  color: vaultStatus.initialized
+                    ? "var(--hebb-green)"
+                    : "var(--hebb-ink-tertiary)",
+                }}
               >
-                Email reset link
-              </button>
+                RSA-OAEP + AES-GCM
+              </span>
             </div>
-
-            <div className="space-y-2 text-xs">
-              <label className="block space-y-1">
-                <span style={{ color: "var(--hebb-ink-secondary)" }}>Current password</span>
-                <input
-                  type="password"
-                  value={currentPw}
-                  onChange={(e) => setCurrentPw(e.target.value)}
-                  className="w-full min-h-[38px] px-3 rounded-lg border text-sm focus:outline-none"
-                  style={{
-                    borderColor: "var(--hebb-border)",
-                    backgroundColor: "var(--hebb-surface-recessed)",
-                    color: "var(--hebb-ink)",
-                  }}
-                />
-              </label>
-              <label className="block space-y-1">
-                <span style={{ color: "var(--hebb-ink-secondary)" }}>
-                  New password (12+ characters)
-                </span>
-                <input
-                  type="password"
-                  value={newPw}
-                  onChange={(e) => setNewPw(e.target.value)}
-                  className="w-full min-h-[38px] px-3 rounded-lg border text-sm focus:outline-none"
-                  style={{
-                    borderColor: "var(--hebb-border)",
-                    backgroundColor: "var(--hebb-surface-recessed)",
-                    color: "var(--hebb-ink)",
-                  }}
-                />
-              </label>
-              <label className="block space-y-1">
-                <span style={{ color: "var(--hebb-ink-secondary)" }}>Confirm new password</span>
-                <input
-                  type="password"
-                  value={confirmPw}
-                  onChange={(e) => setConfirmPw(e.target.value)}
-                  className="w-full min-h-[38px] px-3 rounded-lg border text-sm focus:outline-none"
-                  style={{
-                    borderColor: "var(--hebb-border)",
-                    backgroundColor: "var(--hebb-surface-recessed)",
-                    color: "var(--hebb-ink)",
-                  }}
-                />
-              </label>
-            </div>
-
-            {pwError && (
-              <p className="text-xs" style={{ color: "var(--hebb-red)" }}>
-                {pwError}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="w-full min-h-[40px] rounded-lg text-xs font-semibold"
-              style={{
-                backgroundColor: "var(--hebb-ink)",
-                color: "var(--hebb-surface-elevated)",
-              }}
-            >
-              Update password
-            </button>
-          </form>
+            <p className="leading-relaxed" style={{ color: "var(--hebb-ink-secondary)" }}>
+              Coaching exports remain password-locked client-side. New non-clear Pornography logs encrypt with your vault public key when connected.
+            </p>
+          </div>
 
           <div
             className="divide-y rounded-lg border px-3.5"
@@ -733,57 +614,95 @@ export function SettingsTabView({
               backgroundColor: "var(--hebb-surface-elevated)",
             }}
           >
-            <ToggleRow
-              label="Two-factor authentication"
-              sublabel="Authenticator app protection"
-              checked={false}
-              disabled
-              badge="Coming soon"
-              onChange={() => {}}
-            />
-            <div className="py-3 space-y-2" style={{ borderColor: "var(--hebb-border)" }}>
-              {!confirmSignOutAll ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmSignOutAll(true)}
-                  className="w-full flex items-center justify-between text-sm font-medium"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <LogOut className="w-4 h-4" style={{ color: "var(--hebb-slate)" }} />
-                    Sign out of all devices
-                  </span>
-                  <ChevronRight className="w-4 h-4" style={{ color: "var(--hebb-ink-tertiary)" }} />
-                </button>
-              ) : (
-                <div className="space-y-2 text-xs">
-                  <p>Revoke all active demo sessions?</p>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmSignOutAll(false)}
-                      className="flex-1 min-h-[36px] rounded-lg border font-medium"
-                      style={{ borderColor: "var(--hebb-border)" }}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConfirmSignOutAll(false);
-                        onSignOutAllDevices();
-                      }}
-                      className="flex-1 min-h-[36px] rounded-lg font-semibold"
-                      style={{
-                        backgroundColor: "var(--hebb-ink)",
-                        color: "var(--hebb-surface-elevated)",
-                      }}
-                    >
-                      Confirm sign out
-                    </button>
+            {!vaultStatus.initialized ? (
+              <button
+                type="button"
+                onClick={onOpenVaultSetup}
+                className="w-full py-3.5 flex items-center justify-between text-left"
+              >
+                <div className="flex items-center gap-2.5">
+                  <KeyRound className="w-4 h-4 shrink-0" style={{ color: "var(--hebb-green)" }} />
+                  <div>
+                    <div className="text-sm font-medium">Set vault password</div>
+                    <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
+                      Create RSA-OAEP keys for export decryption
+                    </div>
                   </div>
                 </div>
-              )}
+                <ChevronRight className="w-4 h-4 shrink-0" style={{ color: "var(--hebb-ink-tertiary)" }} />
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenVaultExport}
+                  className="w-full py-3.5 flex items-center justify-between text-left"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <KeyRound className="w-4 h-4 shrink-0" style={{ color: "var(--hebb-green)" }} />
+                    <div>
+                      <div className="text-sm font-medium">Coaching export</div>
+                      <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
+                        Unlock with vault password to export
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 shrink-0" style={{ color: "var(--hebb-ink-tertiary)" }} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenVaultImport}
+                  className="w-full py-3.5 flex items-center justify-between text-left"
+                  style={{ borderColor: "var(--hebb-border)" }}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <UploadCloud className="w-4 h-4 shrink-0" style={{ color: "var(--hebb-slate)" }} />
+                    <div>
+                      <div className="text-sm font-medium">Encrypted bulk import</div>
+                      <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
+                        Import CSV / JSON directly into Vault
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 shrink-0" style={{ color: "var(--hebb-ink-tertiary)" }} />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== SUB-VIEW: WORKSPACE & RESET ==================== */}
+      {view === "account" && (
+        <div className="space-y-5">
+          <SubHeader title="Workspace & reset" onBack={goRoot} />
+
+          <div
+            className="rounded-lg border px-3.5 py-3 text-xs space-y-1"
+            style={{
+              borderColor: "var(--hebb-border)",
+              backgroundColor: "var(--hebb-surface-elevated)",
+            }}
+          >
+            <div className="font-medium text-sm">Personal workspace</div>
+            <div style={{ color: "var(--hebb-ink-secondary)" }}>
+              Direct access (no login required) ·{" "}
+              <span style={{ color: dbConnected ? "var(--hebb-green)" : "var(--hebb-amber)" }}>
+                {dbConnected ? "Synced to Supabase" : "Local browser session"}
+              </span>
             </div>
+          </div>
+
+          <div
+            className="rounded-lg border p-3.5 text-xs leading-relaxed"
+            style={{
+              borderColor: "var(--hebb-border)",
+              backgroundColor: "var(--hebb-surface-recessed)",
+              color: "var(--hebb-ink-secondary)",
+            }}
+          >
+            Login gating has been removed for personal testing. Your Encrypted Vault password stays separate under Settings → Encrypted Vault.
           </div>
 
           {/* Danger zone */}
@@ -803,14 +722,14 @@ export function SettingsTabView({
               >
                 <span className="inline-flex items-center gap-2">
                   <Trash2 className="w-4 h-4" />
-                  Delete account &amp; all data
+                  Delete Hebb logs &amp; settings
                 </span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             ) : (
               <div className="space-y-2 text-xs">
                 <p style={{ color: "var(--hebb-red)" }}>
-                  Type <strong>DELETE</strong> to erase all local sandbox data.
+                  Type <strong>DELETE</strong> to erase Hebb daily logs and settings. Encrypted Vault records remain untouched.
                 </p>
                 <input
                   value={deleteInput}
@@ -1023,7 +942,7 @@ export function SettingsTabView({
               >
                 <span className="inline-flex items-center gap-2">
                   <Trash2 className="w-4 h-4" />
-                  Request account deletion
+                  Request workspace reset
                 </span>
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -1085,75 +1004,6 @@ export function SettingsTabView({
               </div>
             </details>
           </section>
-        </div>
-      )}
-
-      {/* ==================== SUB-VIEW: DEMO TOOLS ==================== */}
-      {view === "demo" && (
-        <div className="space-y-4">
-          <SubHeader title="Demo & preview tools" onBack={goRoot} />
-
-          <div
-            className="rounded-lg border p-3.5 space-y-3 text-xs"
-            style={{
-              borderColor: "var(--hebb-border)",
-              backgroundColor: "var(--hebb-surface-elevated)",
-            }}
-          >
-            <label className="block space-y-1">
-              <span style={{ color: "var(--hebb-ink-secondary)" }}>Timeline scenario</span>
-              <select
-                value={scenario}
-                onChange={(e) => onSelectScenario(e.target.value as ScenarioPreset)}
-                className="w-full min-h-[38px] px-3 rounded-lg border text-xs focus:outline-none"
-                style={{
-                  borderColor: "var(--hebb-border)",
-                  backgroundColor: "var(--hebb-surface-recessed)",
-                  color: "var(--hebb-ink)",
-                }}
-              >
-                {SCENARIO_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {hasLiveData && (
-              <button
-                type="button"
-                onClick={onToggleLiveData}
-                className="w-full min-h-[38px] px-3 rounded-lg border flex items-center justify-between"
-                style={{ borderColor: "var(--hebb-border)" }}
-              >
-                <span>Data source</span>
-                <span style={{ color: "var(--hebb-green)" }}>
-                  {useLiveData ? "Live Trajectory" : "Sample 90 days"}
-                </span>
-              </button>
-            )}
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={onOpenOnboarding}
-                className="min-h-[38px] px-3 rounded-lg border font-medium"
-                style={{ borderColor: "var(--hebb-border)" }}
-              >
-                Replay onboarding
-              </button>
-              <button
-                type="button"
-                onClick={onSwitchToClassic}
-                className="min-h-[38px] px-3 rounded-lg border font-medium inline-flex items-center justify-center gap-1.5"
-                style={{ borderColor: "var(--hebb-border)" }}
-              >
-                <ArrowLeftRight className="w-3.5 h-3.5" />
-                <span>Classic UI</span>
-              </button>
-            </div>
-          </div>
         </div>
       )}
     </div>
