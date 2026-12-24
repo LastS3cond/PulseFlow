@@ -364,7 +364,7 @@ export function SettingsTabView({
                 <div>
                   <div className="text-sm font-medium">Plan &amp; billing</div>
                   <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                    Trial, voucher, AI status
+                    Trial, voucher, Plus features
                   </div>
                 </div>
                 <span
@@ -456,7 +456,7 @@ export function SettingsTabView({
           </section>
 
           <p className="text-[11px] px-0.5" style={{ color: "var(--hebb-ink-tertiary)" }}>
-            Appearance controls live directly on Home.
+            Change theme or scene from Appearance on Home.
           </p>
         </>
       )}
@@ -572,20 +572,12 @@ export function SettingsTabView({
                 <span style={{ color: "var(--hebb-green)" }}>Plus</span>
               </div>
               <div className="flex items-center justify-between">
-                <span>Encrypted DNS &amp; partner unlock</span>
+                <span>Custom scenes &amp; Encrypted DNS</span>
                 <span style={{ color: "var(--hebb-green)" }}>Plus</span>
               </div>
               <div className="flex items-center justify-between">
-                <span>AI pattern coaching</span>
-                <span
-                  className="px-1.5 py-0.5 rounded border text-[10px] font-medium"
-                  style={{
-                    borderColor: "var(--hebb-border)",
-                    color: "var(--hebb-ink-tertiary)",
-                  }}
-                >
-                  Coming soon
-                </span>
+                <span>Accountability partner lock</span>
+                <span style={{ color: "var(--hebb-green)" }}>Plus</span>
               </div>
             </div>
 
@@ -934,27 +926,6 @@ export function SettingsTabView({
                   </span>
                   <span style={{ color: "var(--hebb-ink-secondary)" }}>
                     Zero ad SDKs · enforced globally (CCPA)
-                  </span>
-                </span>
-              </label>
-
-              <label
-                className="py-3 flex items-start gap-3 opacity-60 select-none"
-                style={{ borderColor: "var(--hebb-border)" }}
-              >
-                <input type="checkbox" checked={false} disabled className="w-4 h-4 mt-0.5" />
-                <span>
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    AI pattern analysis
-                    <span
-                      className="px-1.5 py-0.5 rounded border text-[10px]"
-                      style={{ borderColor: "var(--hebb-border)" }}
-                    >
-                      Coming soon
-                    </span>
-                  </span>
-                  <span style={{ color: "var(--hebb-ink-secondary)" }}>
-                    Opt-in required before launch
                   </span>
                 </span>
               </label>

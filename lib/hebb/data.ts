@@ -221,6 +221,8 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "Binary self-blame resets trigger the Abstinence Violation Effect (AVE) and binge cascades.",
     mapping: "Multi-band severity and preserved history instead of harsh Day-0 wipes.",
+    dailyTakeaway:
+      "Resetting to zero after a slip fuels self-blame spirals; tracking nuance protects long-term momentum.",
   },
   {
     id: "silverman2023",
@@ -234,6 +236,8 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "Broken streak logs reduce task persistence (OR = 1.43) even with identical behavior.",
     mapping: "Amber drift preservation, defended credit, and 48h weekly review grace.",
+    dailyTakeaway:
+      "Seeing a streak visually wiped out drops persistence—even when your real-world behavior is identical.",
   },
   {
     id: "balban2023",
@@ -247,6 +251,8 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "Cyclic physiological sighing outperforms mindfulness meditation for acute autonomic downshift.",
     mapping: "Eyes-closed 10s physiological sigh pacing inside SOS.",
+    dailyTakeaway:
+      "Two quick inhales through the nose followed by a long exhale rapidly lowers acute stress arousal.",
   },
   {
     id: "bowen2014",
@@ -260,6 +266,8 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "MBRP (N=286) achieved 31% fewer substance-use days at 12 months via urge surfing.",
     mapping: "Zero-penalty Urge Passed logging rewards riding out craving waves.",
+    dailyTakeaway:
+      "Observing a craving wave without fighting or obeying it cuts relapse days over the following year.",
   },
   {
     id: "bricker2020",
@@ -273,6 +281,8 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "ACT app iCanQuit (N=2,415) achieved OR = 1.49 higher 12-month cessation odds.",
     mapping: "Acceptance-oriented Weekly Reviews without shame or suppression scripts.",
+    dailyTakeaway:
+      "Making room for uncomfortable feelings—instead of trying to force them away—improves lasting change.",
   },
   {
     id: "gollwitzer2006",
@@ -284,8 +294,10 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     url: "https://doi.org/10.1016/S0065-2601(06)38002-1",
     topic: "Urges",
     finding:
-      "Pre-committed If-Then plans produce a medium-to-large behavioral effect size (d = 0.65).",
-    mapping: "Surfaces your exact If-Then plan on Safari Shields, SOS, and Weekly Reviews.",
+      "Pre-committed When–I'll plans produce a medium-to-large behavioral effect size (d = 0.65).",
+    mapping: "Surfaces your exact When–I'll plan on Safari Shields, SOS, and Weekly Reviews.",
+    dailyTakeaway:
+      "Deciding 'When X happens, I'll do Y' ahead of time automates action before willpower wears thin.",
   },
   {
     id: "gruning2023",
@@ -299,6 +311,8 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "Pre-launch breathing pauses cut impulsive target app openings by 57% in the field.",
     mapping: "OS-level Shield overlay friction handing directly into the breathing sheet.",
+    dailyTakeaway:
+      "Adding a brief breathing pause before opening a trigger app cuts impulsive opens by more than half.",
     habitIds: ["pornography", "gambling"],
   },
   {
@@ -313,6 +327,8 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "Four nights of ~5.9h sleep causally impair behavioral inhibition (p = .039).",
     mapping: "Sleep-synced 6:00 AM rollover and <6h vulnerability filter inside Insights.",
+    dailyTakeaway:
+      "Even a few nights under 6 hours of sleep measurably weaken the brain's impulse-braking response.",
   },
   {
     id: "potenza2012",
@@ -326,6 +342,8 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "Autobiographical imagery scripts reactivate corticostriatal craving circuitry.",
     mapping: "Personal diary reflections stay blurred behind a 2-tap warning gate.",
+    dailyTakeaway:
+      "Re-reading detailed past urge notes can reactivate craving circuits, so private notes stay blurred.",
   },
   {
     id: "gola2017",
@@ -339,6 +357,184 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "Ventral striatum fires strongly to predictive cues before consumption occurs.",
     mapping: "Automatic adult content filtering and Screen Time interception before sites load.",
+    dailyTakeaway:
+      "Reward circuits spike in anticipation of cues before any viewing begins—early friction works best.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "negash2016",
+    authors: "Negash, Sheppard, Lambert & Fincham",
+    year: 2016,
+    title: "Trading later rewards for current pleasure: Pornography consumption and delay discounting",
+    journal: "J Sex Research",
+    identifier: "PMID: 26305628",
+    url: "https://pubmed.ncbi.nlm.nih.gov/26305628/",
+    topic: "Habits",
+    finding:
+      "Longitudinal and 3-week RCT data show porn use raises delay discounting, while abstaining lowers it vs. controls.",
+    mapping: "Encourages multi-week consistency windows rather than expecting overnight perfection.",
+    dailyTakeaway:
+      "In a 3-week controlled trial, stepping back from pornography measurably improved patience for long-term rewards.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "kuhn2014",
+    authors: "Kühn & Gallinat",
+    year: 2014,
+    title: "Brain structure and functional connectivity associated with pornography consumption",
+    journal: "JAMA Psychiatry",
+    identifier: "PMID: 24871202",
+    url: "https://pubmed.ncbi.nlm.nih.gov/24871202/",
+    topic: "Habits",
+    finding:
+      "Weekly viewing hours correlated negatively with right caudate volume (p < .001) and caudate–left dlPFC connectivity.",
+    mapping: "Visualizes gradual shifting between automatic loop and deliberate pathway.",
+    dailyTakeaway:
+      "Heavy weekly viewing correlates with weaker connectivity between reward striatal hubs and prefrontal braking regions.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "voon2014",
+    authors: "Voon et al.",
+    year: 2014,
+    title: "Neural correlates of sexual cue reactivity in individuals with and without CSB",
+    journal: "PLoS ONE",
+    identifier: "PMID: 25013940",
+    url: "https://pubmed.ncbi.nlm.nih.gov/25013940/",
+    topic: "Urges",
+    finding:
+      "Heightened dACC–ventral striatum–amygdala cue reactivity tracked greater wanting without greater liking.",
+    mapping: "Separates craving intensity from actual satisfaction during urge checks.",
+    dailyTakeaway:
+      "Compulsive viewing amplifies neural 'wanting' circuits even when actual enjoyment stops increasing.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "sinke2020",
+    authors: "Sinke et al.",
+    year: 2020,
+    title: "Sexual cues alter working memory performance and brain processing in CSB",
+    journal: "NeuroImage: Clinical",
+    identifier: "PMID: 32599553",
+    url: "https://pubmed.ncbi.nlm.nih.gov/32599553/",
+    topic: "Urges",
+    finding:
+      "fMRI showed explicit visual cues measurably disrupt working memory performance and prefrontal processing.",
+    mapping: "Avoids explicit imagery or graphic text inside logging and daily study prompts.",
+    dailyTakeaway:
+      "Compulsive visual cues compete directly with working memory, draining focus even outside active sessions.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "jacobs2021",
+    authors: "Jacobs et al.",
+    year: 2021,
+    title: "Associations between online pornography consumption and sexual dysfunction in young men",
+    journal: "JMIR Public Health & Surveillance",
+    identifier: "PMID: 34534092",
+    url: "https://pubmed.ncbi.nlm.nih.gov/34534092/",
+    topic: "Habits",
+    finding:
+      "In N=3,419 men (18–35), higher problematic porn scores (CYPAT) predicted higher ED probability (21.5% prevalence); frequency alone did not.",
+    mapping: "Focuses tracking on loss of control and escalation rather than rigid counting alone.",
+    dailyTakeaway:
+      "In 3,419 young men, compulsive porn patterns—not frequency alone—predicted significantly higher sexual dysfunction.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "park2016",
+    authors: "Park et al.",
+    year: 2016,
+    title: "Is internet pornography causing sexual dysfunctions? A review with clinical reports",
+    journal: "Behavioral Sciences",
+    identifier: "PMID: 27527226",
+    url: "https://pubmed.ncbi.nlm.nih.gov/27527226/",
+    topic: "Habits",
+    finding:
+      "Connects limitless novelty and escalation to conditioned arousal mismatches with real partners, with reports of recovery after cessation.",
+    mapping: "Frames recovery around recalibrating natural responsiveness over time.",
+    dailyTakeaway:
+      "Endless novelty can condition arousal away from real-world intimacy, and stepping back helps recalibrate sensitivity.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "ince2024",
+    authors: "Ince et al.",
+    year: 2024,
+    title: "Problematic pornography use and novel patterns of escalating use",
+    journal: "Addictive Behaviors",
+    identifier: "PMID: 38761685",
+    url: "https://pubmed.ncbi.nlm.nih.gov/38761685/",
+    topic: "Habits",
+    finding:
+      "Two-sample network analysis (N=2,300) showed quantitative tolerance bridges binges, tab-jumping, edging, and escalation to loss of control.",
+    mapping: "Supports a dedicated Escalated tier alongside Drift and Slip.",
+    dailyTakeaway:
+      "Tolerance acts as the central bridge connecting tab-jumping, binges, and escalating content to loss of control.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "mennig2022",
+    authors: "Mennig, Tennie & Barke",
+    year: 2022,
+    title: "Self-perceived problematic use of online pornography is linked to psychological distress",
+    journal: "Arch Sex Behav",
+    identifier: "PMID: 34791580",
+    url: "https://pubmed.ncbi.nlm.nih.gov/34791580/",
+    topic: "Habits",
+    finding:
+      "In N=1,539 adults, problematic users reached clinically elevated distress across all BSI subscales (Hedges' g = 0.75–1.21).",
+    mapping: "Includes free 988 and crisis support links directly inside Pause & Reset.",
+    dailyTakeaway:
+      "Problematic viewing patterns closely co-occur with elevated stress, anxiety, and mood strain across clinical scales.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "wright2017",
+    authors: "Wright et al.",
+    year: 2017,
+    title: "Pornography consumption and satisfaction: A meta-analysis",
+    journal: "Human Communication Research",
+    identifier: "DOI: 10.1111/hcre.12107",
+    url: "https://doi.org/10.1111/hcre.12107",
+    topic: "Habits",
+    finding:
+      "Meta-analysis across 50 studies linked porn consumption to lower sexual and relational satisfaction among men.",
+    mapping: "Grounds long-term milestones in meaningful real-world goals beyond streak counts.",
+    dailyTakeaway:
+      "Across 50 studies, heavier porn consumption reliably tracks with lower relationship and partner satisfaction.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "lopezpinar2025",
+    authors: "López-Pinar, Esparza-Reig & Bőthe",
+    year: 2025,
+    title: "Psychotherapy for problematic pornography use: A comprehensive meta-analysis",
+    journal: "J Behav Addict",
+    identifier: "PMID: 40126561",
+    url: "https://pubmed.ncbi.nlm.nih.gov/40126561/",
+    topic: "Urges",
+    finding:
+      "Meta-analysis of 20 studies (N=2,021) found CBT and ACT interventions yield large, stable reductions in PPU and distress.",
+    mapping: "Focuses on practical self-directed CBT/ACT skills without diagnostic AI claims.",
+    dailyTakeaway:
+      "Structured cognitive and acceptance skills produce large, lasting reductions in compulsive viewing.",
+    habitIds: ["pornography"],
+  },
+  {
+    id: "grubbs2019",
+    authors: "Grubbs et al.",
+    year: 2019,
+    title: "Pornography problems due to moral incongruence",
+    journal: "Arch Sex Behav",
+    identifier: "PMID: 30076491",
+    url: "https://pubmed.ncbi.nlm.nih.gov/30076491/",
+    topic: "Ethics",
+    finding:
+      "Moral shame amplifies psychological distress independently of viewing frequency.",
+    mapping: "Zero-shame copy, calm weather feedback, and honest scientific framing.",
+    dailyTakeaway:
+      "Self-directed shame fuels distress and relapse loops; calm curiosity builds far stronger lasting change.",
     habitIds: ["pornography"],
   },
   {
@@ -353,6 +549,8 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "Attention Restoration Theory shows calm horizons replenish fatigued prefrontal control.",
     mapping: "Valley Path & Coastal Rail default scenes calm arousal during cravings.",
+    dailyTakeaway:
+      "Calm, low-clutter visual environments help restore fatigued attention and impulse control.",
   },
   {
     id: "henry2022",
@@ -366,6 +564,8 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "0 out of 170 commercial pornography recovery apps cited peer-reviewed clinical science.",
     mapping: "Every mechanism links openly to PubMed/DOI citations inside Research.",
+    dailyTakeaway:
+      "Most recovery apps offer zero clinical citations—Hebb links every design decision directly to published science.",
     habitIds: ["pornography"],
   },
 ];
