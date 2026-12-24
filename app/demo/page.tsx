@@ -1,18 +1,26 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import type { DashboardIncident } from "@/app/actions/incidents";
+import { DayInspectionDrawer } from "@/components/dashboard/DayInspectionDrawer";
+import { IncidentLedger } from "@/components/dashboard/IncidentLedger";
+import { PeriodStats } from "@/components/dashboard/PeriodStats";
+import { StreakCounters } from "@/components/dashboard/StreakCounters";
 import { HebbDemoShell } from "@/components/hebb/HebbDemoShell";
 import { generateScenarioRecords } from "@/lib/hebb/engine";
-import { TIER_CONFIG, type TierLevel } from "@/lib/types";
-import { Layers, Plus, RefreshCw, ShieldAlert } from "lucide-react";
+import { calculateIncidentPoints, calculateStreaks } from "@/lib/telemetry/scoring";
+import { getBiologicalTodayDateString } from "@/lib/telemetry/time";
+import { Layers } from "lucide-react";
 
 /**
- * Standalone zero-env comparison route (/demo) allowing instant switching
- * between the Classic Trajectory baseline UI and the new Hebb Matte Editorial UI.
+ * Standalone zero-env comparison route (/demo) rendering the authentic
+ * Classic Trajectory components (PeriodStats, StreakCounters, IncidentLedger,
+ * DayInspectionDrawer in read-only mode) alongside the new Hebb Editorial UI.
  */
 export default function StandaloneDemoPage() {
   const [mode, setMode] = useState<"hebb" | "classic">("hebb");
   const [mounted, setMounted] = useState(false);
+  const [inspectingDate, setInspectingDate] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -26,6 +34,7 @@ export default function StandaloneDemoPage() {
 
   const switchMode = (next: "hebb" | "classic") => {
     setMode(next);
+    setInspectingDate(null);
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("ui", next);
@@ -35,28 +44,55 @@ export default function StandaloneDemoPage() {
     }
   };
 
-  // Sample dataset mapped into Classic Trajectory terminology for side-by-side comparison
-  const classicSample = useMemo(() => {
-    if (!mounted) return [];
+  // Build authentic DashboardIncident records with real ISO timestamps & trickle-down consistency
+  const { sampleIncidents, inceptionDate, streaks } = useMemo(() => {
+    if (!mounted) {
+      return {
+        sampleIncidents: [] as DashboardIncident[],
+        inceptionDate: new Date().toISOString(),
+        streaks: calculateStreaks([]),
+      };
+    }
+
     const recs = generateScenarioRecords("realistic_90d");
-    return recs
+    const earliest = recs[0]?.logicalDate || getBiologicalTodayDateString();
+    const inceptionIso = new Date(`${earliest}T07:00:00`).toISOString();
+
+    const incidents: DashboardIncident[] = recs
       .filter((r) => r.band !== "clean")
-      .slice()
-      .reverse()
-      .map((r, i) => {
-        const tier: TierLevel =
+      .map((r, idx) => {
+        const tier_level: 1 | 2 | 3 | 4 | 5 =
           r.band === "amber" ? 1 : r.band === "red" ? (r.defended ? 2 : 3) : 4;
-        const base = TIER_CONFIG[tier].basePoints;
-        const pts = r.defended ? Math.max(0, base - (tier === 1 ? 1 : 2)) : base;
+        const [y, m, d] = r.logicalDate.split("-").map(Number);
+        const hr = r.hourLogged ?? 23;
+        const startDt = new Date(y, (m || 1) - 1, d || 1, hr, 15, 0);
+        // If logged between midnight and 6:59 AM, it belongs to the previous calendar day's awake cycle
+        if (hr < 7) startDt.setDate(startDt.getDate() + 1);
+        const endDt = new Date(startDt.getTime() + (tier_level >= 3 ? 28 : 12) * 60000);
+        const defense_occurred = r.defended;
+        const points = calculateIncidentPoints(tier_level, defense_occurred);
+
         return {
-          id: `sample-${i}`,
-          date: r.logicalDate,
-          hour: r.hourLogged ?? 23,
-          tier,
-          defended: r.defended,
-          points: pts,
+          id: `sample-${idx}-${r.logicalDate}`,
+          created_at: endDt.toISOString(),
+          logical_date: r.logicalDate,
+          start_time: startDt.toISOString(),
+          end_time: endDt.toISOString(),
+          tier_level,
+          defense_occurred,
+          surge_occurred: !defense_occurred,
+          points,
         };
       });
+
+    const todayStr = getBiologicalTodayDateString();
+    const computedStreaks = calculateStreaks(incidents, todayStr, inceptionIso, Date.now());
+
+    return {
+      sampleIncidents: incidents,
+      inceptionDate: inceptionIso,
+      streaks: computedStreaks,
+    };
   }, [mounted]);
 
   if (mode === "hebb") {
@@ -70,25 +106,40 @@ export default function StandaloneDemoPage() {
 
   return (
     <div className="min-h-screen bg-bg text-main">
-      <div className="max-w-[760px] mx-auto px-3.5 sm:px-4 py-4 sm:py-6 flex flex-col gap-3.5">
-        {/* Classic Trajectory Header Replica w/ New UI Switch */}
+      <div className="max-w-[640px] md:max-w-[760px] mx-auto px-3.5 sm:px-4 py-3.5 sm:py-6 flex flex-col gap-3.5">
+        {/* Authentic Classic Trajectory Header */}
         <header className="flex items-center justify-between gap-2 pb-3 border-b border-border/70">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-surface border border-border p-1 flex items-center justify-center shrink-0">
-              <div className="w-2.5 h-2.5 rounded-full bg-accent" />
+            <div className="w-6 h-6 rounded-lg bg-surface border border-border p-0.5 flex items-center justify-center shrink-0">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 100 100"
+                fill="none"
+                className="w-full h-full"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="demoEmeraldArrow" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#059669" />
+                    <stop offset="50%" stopColor="#10b981" />
+                    <stop offset="100%" stopColor="#34d399" />
+                  </linearGradient>
+                </defs>
+                <path d="M 50 14 L 84 76 L 50 62 L 16 76 Z" fill="url(#demoEmeraldArrow)" />
+              </svg>
             </div>
             <div>
               <h1 className="text-base font-bold tracking-tight text-main leading-none">
                 Trajectory
               </h1>
               <span className="text-[10px] font-mono text-muted">
-                Classic Baseline · Sample 90d
+                Read-only sample · 90 days
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <div className="flex items-center p-0.5 rounded-lg bg-surface-subtle border border-border text-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="hidden sm:flex items-center p-0.5 rounded-lg bg-surface-subtle border border-border text-xs">
               <span className="px-2 py-0.5 rounded-md font-bold bg-accent text-zinc-950">
                 Telemetry
               </span>
@@ -105,127 +156,42 @@ export default function StandaloneDemoPage() {
               <Layers className="w-3.5 h-3.5" />
               <span>New UI</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => switchMode("hebb")}
-              title="Open Quick Log in New UI"
-              className="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-accent text-zinc-950 font-bold text-xs items-center gap-1"
-            >
-              <Plus className="w-3.5 h-3.5 stroke-[3]" />
-              <span>Log</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              title="Refresh"
-              className="hidden sm:flex p-1.5 rounded-lg bg-surface border border-border text-muted"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
           </div>
         </header>
 
-        {/* Notice banner */}
-        <div className="p-3 rounded-xl bg-surface border border-border flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-muted">
-            <ShieldAlert className="w-4 h-4 text-accent shrink-0" />
-            <span>
-              Viewing read-only replica of Classic Trajectory on the same 90-day dataset.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => switchMode("hebb")}
-            className="px-2.5 py-1 rounded-lg bg-accent text-zinc-950 font-bold text-xs shrink-0"
-          >
-            Compare New UI →
-          </button>
-        </div>
-
-        {/* Classic Period Stats summary */}
-        <section className="bg-surface rounded-xl border border-border p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-mono uppercase tracking-wider text-muted font-bold">
-              90-Day Protocol Summary
-            </h2>
-            <span className="text-xs font-mono text-muted">07:00 AM Rollover</span>
-          </div>
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="p-2.5 rounded-lg bg-surface-subtle border border-border">
-              <div className="text-xl font-bold font-mono text-main">
-                {classicSample.length}
-              </div>
-              <div className="text-[11px] text-muted">Incidents</div>
-            </div>
-            <div className="p-2.5 rounded-lg bg-surface-subtle border border-border">
-              <div className="text-xl font-bold font-mono text-red-400">
-                {classicSample.reduce((acc, x) => acc + x.points, 0)}
-              </div>
-              <div className="text-[11px] text-muted">Penalty Pts</div>
-            </div>
-            <div className="p-2.5 rounded-lg bg-surface-subtle border border-border">
-              <div className="text-xl font-bold font-mono text-accent">
-                11d 0h
-              </div>
-              <div className="text-[11px] text-muted">L1 Streak</div>
-            </div>
-          </div>
+        {/* 1. Authentic Classic Period Stats (Week / Month Calendar + Per-Tier Averages) */}
+        <section>
+          <PeriodStats
+            incidents={sampleIncidents}
+            inceptionDate={inceptionDate}
+            onSelectDate={(dateStr) => setInspectingDate(dateStr)}
+          />
         </section>
 
-        {/* Classic L0–L5 Streak Counters */}
-        <section className="bg-surface rounded-xl border border-border p-4 space-y-2.5">
-          <h2 className="text-xs font-mono uppercase tracking-wider text-muted font-bold">
-            Tier Streaks (Trickle-Down Reset)
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {[
-              { label: "L1 Drift", val: "11d 0h", cls: "badge-tier-1" },
-              { label: "L2 Detour", val: "27d 0h", cls: "badge-tier-2" },
-              { label: "L3 Direct", val: "78d 0h", cls: "badge-tier-3" },
-              { label: "L4 Spiral", val: "44d 0h", cls: "badge-tier-4" },
-              { label: "L5 Reset", val: "90d+", cls: "badge-tier-5" },
-            ].map((s) => (
-              <div key={s.label} className="p-2.5 rounded-lg bg-surface-subtle border border-border flex flex-col gap-1">
-                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded w-fit ${s.cls}`}>
-                  {s.label}
-                </span>
-                <span className="text-sm font-mono font-bold text-main">{s.val}</span>
-              </div>
-            ))}
-          </div>
+        {/* 2. Authentic Classic Trickle-Down L0–L5 Streak Counters */}
+        <section>
+          <StreakCounters streaks={streaks} />
         </section>
 
-        {/* Classic Incident Ledger */}
-        <section className="bg-surface rounded-xl border border-border p-4 space-y-2.5">
-          <h2 className="text-xs font-mono uppercase tracking-wider text-muted font-bold">
-            Recent Incident Ledger (Points &amp; Badges)
-          </h2>
-          <div className="divide-y divide-border/70">
-            {classicSample.map((item) => {
-              const info = TIER_CONFIG[item.tier];
-              return (
-                <div key={item.id} className="py-2.5 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <span className={`px-2 py-0.5 rounded font-mono text-[11px] ${info.colorClass}`}>
-                      L{item.tier} {info.title}
-                    </span>
-                    <span className="font-mono text-muted">{item.date}</span>
-                    {item.defended && (
-                      <span className="text-[10px] font-mono text-accent border border-accent/30 px-1.5 py-0.5 rounded">
-                        Defended
-                      </span>
-                    )}
-                  </div>
-                  <span className="font-mono font-semibold text-main">
-                    +{item.points} pts
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+        {/* 3. Authentic Classic Filterable Incident Ledger */}
+        <section>
+          <IncidentLedger
+            incidents={sampleIncidents}
+            onSelectDate={(dateStr) => setInspectingDate(dateStr)}
+          />
         </section>
+
+        {/* Read-only Day Inspection Drawer */}
+        <DayInspectionDrawer
+          dateStr={inspectingDate}
+          incidents={
+            inspectingDate
+              ? sampleIncidents.filter((i) => i.logical_date === inspectingDate)
+              : []
+          }
+          onClose={() => setInspectingDate(null)}
+          readOnly
+        />
       </div>
     </div>
   );

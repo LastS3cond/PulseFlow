@@ -2,10 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { DashboardIncident } from "@/app/actions/incidents";
-import {
-  createInitialHabits,
-  RESEARCH_STUDIES,
-} from "@/lib/hebb/data";
+import { ARTWORK_STYLES, createInitialHabits, RESEARCH_STUDIES } from "@/lib/hebb/data";
 import {
   computeHebbianSnapshot,
   formatReadableDate,
@@ -20,6 +17,7 @@ import type {
   HebbDayRecord,
   ScenarioPreset,
   ThemeMode,
+  ThemePreference,
 } from "@/lib/hebb/types";
 import {
   ArrowLeftRight,
@@ -37,7 +35,6 @@ import {
 import {
   OnboardingSheet,
   SafariShieldPreview,
-  SettingsSheet,
   WeeklyReviewSheet,
 } from "./AuxiliarySheets";
 import { BrainAtlasSvg } from "./BrainAtlasSvg";
@@ -48,9 +45,10 @@ import {
 } from "./HabitProtectionSheet";
 import { PathwaysArtwork } from "./PathwaysArtwork";
 import { QuickLogSheet } from "./QuickLogSheet";
+import { SettingsTabView } from "./SettingsTabView";
 import { SomaticSosModal } from "./SomaticSosModal";
 
-type ActiveTab = "home" | "insights" | "research";
+type ActiveTab = "home" | "insights" | "research" | "settings";
 
 interface HebbDemoShellProps {
   onSwitchToClassic: () => void;
@@ -62,6 +60,8 @@ interface UndoState {
   message: string;
   restore: () => void;
 }
+
+const MILESTONES = [3, 7, 14, 30, 60, 90, 180, 365];
 
 function createInitialProtections(): Record<string, HabitProtectionConfig> {
   return {
@@ -108,14 +108,6 @@ function createInitialProtections(): Record<string, HabitProtectionConfig> {
   };
 }
 
-function formatHourShort(h: number): string {
-  const norm = ((h % 24) + 24) % 24;
-  if (norm === 0) return "12 AM";
-  if (norm < 12) return `${norm} AM`;
-  if (norm === 12) return "12 PM";
-  return `${norm - 12} PM`;
-}
-
 function monthShortFromIso(iso: string): string {
   const [, m] = iso.split("-").map(Number);
   return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
@@ -128,13 +120,22 @@ function weekdayLetter(iso: string): string {
   return ["S", "M", "T", "W", "T", "F", "S"][new Date(y, (m || 1) - 1, d || 1).getDay()];
 }
 
+function csvEscape(v: string | number | boolean | undefined): string {
+  const s = v === undefined ? "" : String(v);
+  if (s.includes(",") || s.includes('"') || s.includes("\n")) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
 export function HebbDemoShell({
   onSwitchToClassic,
   sourceIncidents,
   classicLabel = "Classic Trajectory",
 }: HebbDemoShellProps) {
   const [mounted, setMounted] = useState(false);
-  const [theme, setTheme] = useState<ThemeMode>("light");
+  const [themePref, setThemePref] = useState<ThemePreference>("system");
+  const [systemDark, setSystemDark] = useState(false);
   const [artwork, setArtwork] = useState<ArtworkStyle>("valley_path");
   const [tab, setTab] = useState<ActiveTab>("home");
 
@@ -147,6 +148,21 @@ export function HebbDemoShell({
   );
   const [isPlusSubscribed, setIsPlusSubscribed] = useState(false);
 
+  // Privacy & opt-in reminders
+  const [storeDiaryNotes, setStoreDiaryNotes] = useState(true);
+  const [crashDiagnostics, setCrashDiagnostics] = useState(false);
+  const [remindWeeklyReview, setRemindWeeklyReview] = useState(false);
+  const [stealthNotifications, setStealthNotifications] = useState(true);
+  const [remindEveningCheckIn, setRemindEveningCheckIn] = useState(false);
+
+  // Inline plan editor on Home
+  const [editingPlan, setEditingPlan] = useState(false);
+  const [cueDraft, setCueDraft] = useState("");
+  const [actionDraft, setActionDraft] = useState("");
+
+  // Calm 2.4s artwork pulse when a non-clear entry is saved
+  const [reversionPulseAt, setReversionPulseAt] = useState<number | null>(null);
+
   const [scenario, setScenario] = useState<ScenarioPreset>("realistic_90d");
   const [useLiveData, setUseLiveData] = useState(
     Boolean(sourceIncidents && sourceIncidents.length > 0)
@@ -155,7 +171,6 @@ export function HebbDemoShell({
   // Sheets & modals
   const [logOpen, setLogOpen] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [protectionOpen, setProtectionOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -170,17 +185,30 @@ export function HebbDemoShell({
     "All" | "Urges" | "Sleep" | "Habits" | "Ethics"
   >("All");
 
-  // Undo toast (UX Principle 5: User Control)
   const [undoState, setUndoState] = useState<UndoState | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const scrollRef = useRef<HTMLElement | null>(null);
 
-  // Restore persisted theme/artwork/habit/plus across Classic <-> New UI switches
+  // Track OS color scheme for "System" theme preference
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    setSystemDark(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+
+  // Restore saved preferences
   useEffect(() => {
     try {
-      const savedTheme = localStorage.getItem("hebb_theme");
-      if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
+      const savedPref = localStorage.getItem("hebb_theme_pref");
+      if (savedPref === "system" || savedPref === "light" || savedPref === "dark") {
+        setThemePref(savedPref);
+      } else {
+        const legacy = localStorage.getItem("hebb_theme");
+        if (legacy === "light" || legacy === "dark") setThemePref(legacy);
+      }
       const savedArt = localStorage.getItem("hebb_artwork");
       if (
         savedArt === "valley_path" ||
@@ -202,23 +230,23 @@ export function HebbDemoShell({
   useEffect(() => {
     if (!mounted) return;
     try {
-      localStorage.setItem("hebb_theme", theme);
+      localStorage.setItem("hebb_theme_pref", themePref);
       localStorage.setItem("hebb_artwork", artwork);
       localStorage.setItem("hebb_active_habit", activeHabitId);
       localStorage.setItem("hebb_plus_active", String(isPlusSubscribed));
     } catch {
       // ignore storage errors
     }
-  }, [mounted, theme, artwork, activeHabitId, isPlusSubscribed]);
+  }, [mounted, themePref, artwork, activeHabitId, isPlusSubscribed]);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTo({ top: 0 });
     }
     setShowHabitMenu(false);
+    setEditingPlan(false);
   }, [tab]);
 
-  // Smooth-scroll to highlighted study inside Research after Brain Atlas click
   useEffect(() => {
     if (tab !== "research" || !highlightedStudyId) return;
     const id = setTimeout(() => {
@@ -229,7 +257,6 @@ export function HebbDemoShell({
     return () => clearTimeout(id);
   }, [tab, highlightedStudyId, researchTopic]);
 
-  // Close any open sheet, modal, or dropdown with Escape (keyboard accessibility)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -238,10 +265,10 @@ export function HebbDemoShell({
       else if (onboardingOpen) setOnboardingOpen(false);
       else if (reviewOpen) setReviewOpen(false);
       else if (protectionOpen) setProtectionOpen(false);
-      else if (settingsOpen) setSettingsOpen(false);
       else if (sosOpen) setSosOpen(false);
       else if (logOpen) setLogOpen(false);
       else if (selectedDayIso) setSelectedDayIso(null);
+      else if (editingPlan) setEditingPlan(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -251,11 +278,14 @@ export function HebbDemoShell({
     onboardingOpen,
     reviewOpen,
     protectionOpen,
-    settingsOpen,
     sosOpen,
     logOpen,
     selectedDayIso,
+    editingPlan,
   ]);
+
+  const resolvedTheme: ThemeMode =
+    themePref === "system" ? (systemDark ? "dark" : "light") : themePref;
 
   const showToast = (message: string, restore?: () => void) => {
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
@@ -271,6 +301,10 @@ export function HebbDemoShell({
   const activeHabit = habits.find((h) => h.id === activeHabitId) || habits[0];
   const activeProtection =
     protections[activeHabit.id] || createInitialProtections().pornography;
+
+  useEffect(() => {
+    setEditingPlan(false);
+  }, [activeHabit.id]);
 
   const effectiveRecords = useMemo<HebbDayRecord[]>(() => {
     if (
@@ -289,6 +323,11 @@ export function HebbDemoShell({
     [activeHabit.id, effectiveRecords]
   );
 
+  const todayIso = isoDateOffset(0);
+  const yesterdayIso = isoDateOffset(1);
+  const todayRecord = effectiveRecords.find((r) => r.logicalDate === todayIso) || null;
+  const yesterdayRecord = effectiveRecords.find((r) => r.logicalDate === yesterdayIso) || null;
+
   const selectedRecord = selectedDayIso
     ? effectiveRecords.find((r) => r.logicalDate === selectedDayIso) || null
     : null;
@@ -301,9 +340,7 @@ export function HebbDemoShell({
     setUseLiveData(false);
     const nextRecords = generateScenarioRecords(preset);
     setHabits((prev) =>
-      prev.map((h) =>
-        h.id === activeHabit.id ? { ...h, records: nextRecords } : h
-      )
+      prev.map((h) => (h.id === activeHabit.id ? { ...h, records: nextRecords } : h))
     );
     setSelectedDayIso(null);
     showToast("Scenario updated", () => {
@@ -319,17 +356,24 @@ export function HebbDemoShell({
     triggers: string[];
     units?: number;
     diaryNote?: string;
+    dateOffset: 0 | 1;
   }) => {
     const prevHabits = habits;
     const prevLive = useLiveData;
-    const today = isoDateOffset(0);
+    const targetIso = isoDateOffset(entry.dateOffset);
     setUseLiveData(false);
+
+    if (entry.band !== "clean") {
+      setReversionPulseAt(Date.now());
+    }
+
     setHabits((prev) =>
       prev.map((h) => {
         if (h.id !== activeHabit.id) return h;
-        const idx = h.records.findIndex((r) => r.logicalDate === today);
+        const idx = h.records.findIndex((r) => r.logicalDate === targetIso);
+        const safeNote = storeDiaryNotes ? entry.diaryNote : undefined;
         const updatedRecord: HebbDayRecord = {
-          logicalDate: today,
+          logicalDate: targetIso,
           band: entry.band,
           defended: entry.defended,
           urgesSurfed: idx >= 0 ? h.records[idx].urgesSurfed : 0,
@@ -338,7 +382,7 @@ export function HebbDemoShell({
           sleepHours: idx >= 0 ? h.records[idx].sleepHours : 6.4,
           hourLogged: new Date().getHours(),
           diaryNote:
-            entry.diaryNote ?? (idx >= 0 ? h.records[idx].diaryNote : undefined),
+            safeNote ?? (idx >= 0 ? h.records[idx].diaryNote : undefined),
           diaryBlurred: true,
         };
         const nextRecs =
@@ -403,6 +447,9 @@ export function HebbDemoShell({
   const handleUpdateDay = (updated: HebbDayRecord) => {
     const prevHabits = habits;
     setUseLiveData(false);
+    if (updated.band !== "clean") {
+      setReversionPulseAt(Date.now());
+    }
     setHabits((prev) =>
       prev.map((h) =>
         h.id !== activeHabit.id
@@ -438,10 +485,7 @@ export function HebbDemoShell({
     showToast("Reset to clear", () => setHabits(prevHabits));
   };
 
-  const handleUpdateProtection = (
-    next: HabitProtectionConfig,
-    toastMsg?: string
-  ) => {
+  const handleUpdateProtection = (next: HabitProtectionConfig, toastMsg?: string) => {
     const prev = protections[activeHabit.id];
     setProtections((map) => ({ ...map, [activeHabit.id]: next }));
     if (toastMsg) {
@@ -451,7 +495,7 @@ export function HebbDemoShell({
     }
   };
 
-  const handleExportData = () => {
+  const handleExportJson = () => {
     try {
       const payload = {
         exportedAt: new Date().toISOString(),
@@ -477,6 +521,52 @@ export function HebbDemoShell({
     }
   };
 
+  const handleExportCsv = () => {
+    try {
+      const header = "habit,date,band,defended,urges_passed,sleep_hours,triggers,diary_note";
+      const rows: string[] = [header];
+      for (const h of habits) {
+        for (const r of h.records) {
+          rows.push(
+            [
+              csvEscape(h.name),
+              csvEscape(r.logicalDate),
+              csvEscape(r.band),
+              csvEscape(r.defended),
+              csvEscape(r.urgesSurfed),
+              csvEscape(r.sleepHours),
+              csvEscape(r.triggers.join("; ")),
+              csvEscape(r.diaryNote),
+            ].join(",")
+          );
+        }
+      }
+      const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `hebb-logs-${isoDateOffset(0)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Daily logs exported as CSV");
+    } catch {
+      showToast("Could not export CSV");
+    }
+  };
+
+  const handleClearDiaryNotesOnly = () => {
+    const prev = habits;
+    setHabits((list) =>
+      list.map((h) => ({
+        ...h,
+        records: h.records.map((r) => ({ ...r, diaryNote: undefined })),
+      }))
+    );
+    showToast("All diary notes erased", () => setHabits(prev));
+  };
+
   const handleDeleteAccount = () => {
     setHabits((prev) => prev.map((h) => ({ ...h, records: [] })));
     setProtections(createInitialProtections());
@@ -484,7 +574,9 @@ export function HebbDemoShell({
     setReviewsCompleted(0);
     setUseLiveData(false);
     setSelectedDayIso(null);
+    setThemePref("system");
     try {
+      localStorage.removeItem("hebb_theme_pref");
       localStorage.removeItem("hebb_theme");
       localStorage.removeItem("hebb_artwork");
       localStorage.removeItem("hebb_active_habit");
@@ -495,7 +587,7 @@ export function HebbDemoShell({
     showToast("All sandbox data deleted");
   };
 
-  // Plain-English, honest hero headline
+  // Hero text
   const heroTitle =
     effectiveRecords.length === 0
       ? "A fresh start"
@@ -511,12 +603,30 @@ export function HebbDemoShell({
 
   const heroSubtitle =
     effectiveRecords.length === 0
-      ? `Resets ${activeHabit.wakeRolloverHour}:00 AM · zero data logged yet`
+      ? `Resets ${activeHabit.wakeRolloverHour}:00 AM · zero data yet`
       : `${snapshot.percentDaysClean}% clear · ${snapshot.defendedCount} caught early · ${snapshot.surfedCount} urges passed`;
 
   const last7 = effectiveRecords.slice(-7);
   const showPauseAccessory =
     snapshot.lastBand === "amber" || snapshot.lastBand === "red_plus";
+
+  // Next milestone progress for Home
+  const nextMilestone =
+    MILESTONES.find((m) => m > snapshot.cleanStreakDays) || 365;
+  const prevMilestone =
+    [...MILESTONES].reverse().find((m) => m <= snapshot.cleanStreakDays) || 0;
+  const milestonePct = Math.min(
+    100,
+    Math.max(
+      4,
+      Math.round(
+        ((snapshot.cleanStreakDays - prevMilestone) /
+          Math.max(1, nextMilestone - prevMilestone)) *
+          100
+      )
+    )
+  );
+  const daysToMilestone = Math.max(0, nextMilestone - snapshot.cleanStreakDays);
 
   // Compact horizontal 7-row × 12-week calendar matrix
   const calendarWeeks = useMemo(() => {
@@ -546,23 +656,15 @@ export function HebbDemoShell({
     return { weeks, labels };
   }, [effectiveRecords]);
 
-  // Diurnal 24h bins + dynamic top triggers + dynamic weekly summary (strictly per-addiction!)
+  // Diurnal 24h bins + dynamic top triggers (strictly per-addiction)
   const insightsAnalytics = useMemo(() => {
     const bins = new Array(24).fill(0);
     const triggerCounts = new Map<string, number>();
-    let slipsTotal = 0;
-    let shortSleepSlips = 0;
-    let lateNightSlips = 0;
-    let earlyCatches = 0;
 
     for (const r of effectiveRecords) {
       if (r.band === "clean") continue;
-      slipsTotal += 1;
-      if (r.defended) earlyCatches += 1;
       const isShortSleep = (r.sleepHours ?? 7.5) < 6.0;
-      if (isShortSleep) shortSleepSlips += 1;
       const hr = r.hourLogged ?? 23;
-      if (hr >= 22 || hr < 3) lateNightSlips += 1;
       if (!sleepFilterShort || isShortSleep) {
         bins[hr] += 1;
       }
@@ -572,48 +674,13 @@ export function HebbDemoShell({
     }
 
     const maxBin = Math.max(1, ...bins);
-    let peakHour = 23;
-    let peakCount = 0;
-    for (let h = 0; h < 24; h++) {
-      if (bins[h] > peakCount) {
-        peakCount = bins[h];
-        peakHour = h;
-      }
-    }
-
     const topTriggers = Array.from(triggerCounts.entries())
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4);
     const maxTrigger = topTriggers[0]?.[1] || 1;
 
-    const shortSleepPct =
-      slipsTotal > 0 ? Math.round((shortSleepSlips / slipsTotal) * 100) : 0;
-    const latePct =
-      slipsTotal > 0 ? Math.round((lateNightSlips / slipsTotal) * 100) : 0;
-
-    let summaryText: string;
-    if (effectiveRecords.length === 0) {
-      summaryText = `No entries logged yet for ${activeHabit.name}. Your timing summary appears after a few check-ins.`;
-    } else if (slipsTotal === 0) {
-      summaryText = `Every tracked day for ${activeHabit.name} stayed clear (${snapshot.surfedCount} urges passed). Keep your If-Then cue handy during tired evenings.`;
-    } else {
-      const windowNote =
-        latePct >= 50
-          ? `${latePct}% of entries clustered late night around ${formatHourShort(peakHour)}`
-          : `peak activity fell around ${formatHourShort(peakHour)}`;
-      summaryText = `For ${activeHabit.name}, ${windowNote}, with ${shortSleepPct}% following under 6 hours of sleep. ${earlyCatches} ${
-        earlyCatches === 1 ? "entry was" : "entries were"
-      } caught early.`;
-    }
-
-    return {
-      bins,
-      maxBin,
-      topTriggers,
-      maxTrigger,
-      summaryText,
-    };
-  }, [effectiveRecords, sleepFilterShort, activeHabit.name, snapshot.surfedCount]);
+    return { bins, maxBin, topTriggers, maxTrigger };
+  }, [effectiveRecords, sleepFilterShort]);
 
   const substanceStats = useMemo(() => {
     if (activeHabit.domain !== "substance") return null;
@@ -627,42 +694,41 @@ export function HebbDemoShell({
     };
   }, [activeHabit, effectiveRecords]);
 
-  // Scoped protection summary label for Home tab
   const protectionSummary = useMemo(() => {
     if (activeHabit.id === "pornography") {
       return {
         title: "Pornography shield",
         detail: activeProtection.strictLockHours
-          ? `Locked ${activeProtection.strictLockHours}h · adult filter on`
+          ? `Locked ${activeProtection.strictLockHours}h`
           : activeProtection.adultFilterOn
-          ? `Adult filter on · ${activeProtection.customDomains.length} custom sites`
-          : "Adult filter paused",
+          ? `Adult filter on · ${activeProtection.customDomains.length} custom`
+          : "Adult filter off",
       };
     }
     if (activeHabit.id === "gambling") {
       return {
         title: "Gambling shield",
         detail: activeProtection.strictLockHours
-          ? `Locked ${activeProtection.strictLockHours}h · Top 35 active`
+          ? `Locked ${activeProtection.strictLockHours}h`
           : activeProtection.gamblingPackOn
-          ? `Top 35 sites on · ${activeProtection.customDomains.length} custom`
-          : "Gambling pack paused",
+          ? `Top 35 sites · ${activeProtection.customDomains.length} custom`
+          : "Gambling pack off",
       };
     }
     if (activeHabit.id === "alcohol") {
       return {
         title: "Alcohol safeguards",
         detail: activeProtection.strictLockHours
-          ? `24h alcohol-free lock active`
+          ? `Zero-target lock (${activeProtection.strictLockHours}h)`
           : `≤${activeProtection.dailyUnitCap} drinks/day${
-              activeProtection.delayOrReminderOn ? " · 6 PM reminder" : ""
+              activeProtection.delayOrReminderOn ? " · 6 PM pause" : ""
             }`,
       };
     }
     return {
       title: "Nicotine safeguards",
       detail: activeProtection.strictLockHours
-        ? `24h nicotine-free lock active`
+        ? `Zero-target lock (${activeProtection.strictLockHours}h)`
         : `≤${activeProtection.dailyUnitCap} pouches/day${
             activeProtection.delayOrReminderOn ? " · +60m delay" : ""
           }`,
@@ -690,8 +756,15 @@ export function HebbDemoShell({
       ? "var(--hebb-red)"
       : "var(--hebb-red-plus)";
 
-  const pageTitle = tab === "home" ? "Home" : tab === "insights" ? "Insights" : "Research";
-  const themeClass = theme === "light" ? "hebb-light" : "hebb-dark";
+  const pageTitle =
+    tab === "home"
+      ? "Home"
+      : tab === "insights"
+      ? "Insights"
+      : tab === "research"
+      ? "Research"
+      : "Settings";
+  const themeClass = resolvedTheme === "light" ? "hebb-light" : "hebb-dark";
 
   if (!mounted) {
     return (
@@ -715,7 +788,7 @@ export function HebbDemoShell({
         <button
           type="button"
           onClick={onSwitchToClassic}
-          className="px-3 py-1.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition-opacity hover:opacity-85"
+          className="px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-opacity hover:opacity-85"
           style={{
             borderColor: "var(--hebb-border)",
             backgroundColor: "var(--hebb-surface-elevated)",
@@ -729,17 +802,17 @@ export function HebbDemoShell({
 
       {/* Viewport-Locked App Frame */}
       <div
-        className="relative w-full h-full sm:w-[412px] sm:h-[min(844px,calc(100dvh-40px))] sm:rounded-[36px] sm:border flex flex-col overflow-hidden"
+        className="relative w-full h-full sm:w-[412px] sm:h-[min(844px,calc(100dvh-40px))] sm:rounded-[32px] sm:border flex flex-col overflow-hidden"
         style={{
           backgroundColor: "var(--hebb-canvas)",
           borderColor: "var(--hebb-border)",
           boxShadow:
-            theme === "light"
+            resolvedTheme === "light"
               ? "0 20px 60px rgba(26, 31, 28, 0.14)"
-              : "0 24px 64px rgba(0, 0, 0, 0.52)",
+              : "0 24px 64px rgba(0, 0, 0, 0.56)",
         }}
       >
-        {/* ==================== CONSTANT PERSISTENT HEADER (ALL TABS!) ==================== */}
+        {/* ==================== CONSTANT PERSISTENT HEADER (ALL 4 TABS) ==================== */}
         <header
           className="h-[54px] shrink-0 px-3.5 border-b flex items-center justify-between gap-2 z-30 relative"
           style={{
@@ -752,7 +825,7 @@ export function HebbDemoShell({
               <button
                 type="button"
                 onClick={() => setShowHabitMenu((v) => !v)}
-                className="min-h-[32px] max-w-[126px] inline-flex items-center gap-1 px-2.5 rounded-full text-xs font-medium border truncate focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
+                className="h-[32px] max-w-[126px] inline-flex items-center gap-1 px-2.5 rounded-lg text-xs font-medium border truncate focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
                 style={{
                   backgroundColor: "var(--hebb-surface-recessed)",
                   borderColor: "var(--hebb-border)",
@@ -767,7 +840,7 @@ export function HebbDemoShell({
 
               {showHabitMenu && (
                 <div
-                  className="absolute left-0 mt-1.5 w-52 rounded-2xl border p-1.5 z-40 shadow-xl space-y-1"
+                  className="absolute left-0 mt-1.5 w-52 rounded-lg border p-1.5 z-40 shadow-xl space-y-1"
                   style={{
                     borderColor: "var(--hebb-border)",
                     backgroundColor: "var(--hebb-surface-elevated)",
@@ -797,7 +870,7 @@ export function HebbDemoShell({
                               setSelectedDayIso(null);
                               setHighlightedStudyId(null);
                             }}
-                            className="w-full min-h-[38px] px-2.5 rounded-xl flex items-center justify-between text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
+                            className="w-full min-h-[36px] px-2.5 rounded-md flex items-center justify-between text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
                             style={{
                               backgroundColor:
                                 h.id === activeHabit.id
@@ -836,7 +909,7 @@ export function HebbDemoShell({
             <button
               type="button"
               onClick={onSwitchToClassic}
-              className="sm:hidden w-[34px] h-[34px] rounded-full border flex items-center justify-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
+              className="sm:hidden w-[32px] h-[32px] rounded-lg border flex items-center justify-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
               style={{
                 borderColor: "var(--hebb-border)",
                 backgroundColor: "var(--hebb-canvas)",
@@ -849,22 +922,21 @@ export function HebbDemoShell({
             </button>
             <button
               type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="w-[34px] h-[34px] rounded-full border flex items-center justify-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
+              onClick={() => setLogOpen(true)}
+              className="h-[32px] px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-semibold shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
               style={{
-                borderColor: "var(--hebb-border)",
-                backgroundColor: "var(--hebb-canvas)",
-                color: "var(--hebb-ink)",
+                backgroundColor: "var(--hebb-green)",
+                color: "var(--hebb-surface-elevated)",
               }}
-              aria-label="Settings"
-              title="Settings"
+              aria-label="Log entry"
             >
-              <Settings className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Log</span>
             </button>
             <button
               type="button"
               onClick={() => setSosOpen(true)}
-              className="min-h-[34px] px-3 rounded-full border text-xs font-semibold shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600/60"
+              className="h-[32px] px-2.5 rounded-lg border text-xs font-semibold shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600/60"
               style={{
                 borderColor: "var(--hebb-red)",
                 color: "var(--hebb-red)",
@@ -884,19 +956,19 @@ export function HebbDemoShell({
             if (showHabitMenu) setShowHabitMenu(false);
           }}
         >
-          {/* ==================== TAB 1: HOME ==================== */}
+          {/* ==================== TAB 1: HOME (LONGER, PURPOSEFUL, APPEARANCE HERE) ==================== */}
           {tab === "home" && (
-            <div className="flex flex-col pb-6">
-              {/* Unobstructed full-bleed painterly artwork directly beneath constant header */}
+            <div className="flex flex-col pb-8">
               <PathwaysArtwork
                 snapshot={snapshot}
                 artwork={artwork}
-                theme={theme}
+                theme={resolvedTheme}
                 habitName={activeHabit.name}
+                reversionPulseAt={reversionPulseAt}
               />
 
-              {/* Seamless Editorial Content */}
               <div className="px-5 space-y-5 -mt-2 relative z-10">
+                {/* 1. Hero Metric */}
                 <div className="space-y-1">
                   <h2
                     className="text-[30px] leading-[1.1] font-semibold tracking-tight tabular-nums"
@@ -916,7 +988,7 @@ export function HebbDemoShell({
                   <button
                     type="button"
                     onClick={() => setSosOpen(true)}
-                    className="w-full min-h-[46px] px-4 rounded-2xl border flex items-center justify-between text-xs font-medium"
+                    className="w-full min-h-[44px] px-3.5 rounded-lg border flex items-center justify-between text-xs font-medium"
                     style={{
                       borderColor: "var(--hebb-amber)",
                       backgroundColor: "var(--hebb-surface-recessed)",
@@ -925,13 +997,57 @@ export function HebbDemoShell({
                   >
                     <span className="inline-flex items-center gap-2">
                       <Wind className="w-4 h-4" />
-                      Take a quiet 60-second breath
+                      Take a 60-second breath
                     </span>
                     <span>Start →</span>
                   </button>
                 )}
 
-                {/* Past 7 Days Strip + Color-Matched Legend */}
+                {/* 2. Today's Status & Instant Urge Passed Action */}
+                <div
+                  className="pt-4 border-t flex items-center justify-between gap-3"
+                  style={{ borderColor: "var(--hebb-border)" }}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium" style={{ color: "var(--hebb-ink-secondary)" }}>
+                      Today
+                    </div>
+                    <div className="text-sm font-medium mt-0.5 flex items-center gap-2">
+                      <span
+                        className="inline-block w-2 h-2 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: dayColor(todayRecord?.band || "clean"),
+                        }}
+                      />
+                      <span className="truncate">
+                        {activeHabit.customBandLabels[todayRecord?.band || "clean"]}
+                      </span>
+                      {(todayRecord?.urgesSurfed ?? 0) > 0 && (
+                        <span
+                          className="text-xs tabular-nums"
+                          style={{ color: "var(--hebb-ink-tertiary)" }}
+                        >
+                          · {todayRecord?.urgesSurfed} passed
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleUrgePassed}
+                    className="min-h-[34px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1 shrink-0"
+                    style={{
+                      borderColor: "var(--hebb-green)",
+                      color: "var(--hebb-green)",
+                      backgroundColor: "transparent",
+                    }}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Urge passed
+                  </button>
+                </div>
+
+                {/* 3. Past 7 Days Strip + Colorblind-Safe Legend */}
                 <div
                   className="pt-4 border-t space-y-2.5"
                   style={{ borderColor: "var(--hebb-border)" }}
@@ -952,8 +1068,7 @@ export function HebbDemoShell({
                         const isClean = d.band === "clean";
                         const isAmber = d.band === "amber";
                         const isSlip = d.band === "red" || d.band === "red_plus";
-                        const filled =
-                          isSlip || (isClean && d.urgesSurfed > 0);
+                        const filled = isSlip || (isClean && d.urgesSurfed > 0);
                         const dayDesc = `${formatReadableDate(d.logicalDate)} — ${
                           activeHabit.customBandLabels[d.band]
                         }${isClean && d.urgesSurfed > 0 ? " (urge passed)" : ""}${
@@ -964,7 +1079,7 @@ export function HebbDemoShell({
                             key={d.logicalDate}
                             type="button"
                             onClick={() => setSelectedDayIso(d.logicalDate)}
-                            className="min-h-[54px] flex flex-col items-center justify-center gap-1.5 rounded-xl transition-colors hover:bg-black/5"
+                            className="min-h-[52px] flex flex-col items-center justify-center gap-1.5 rounded-lg transition-colors hover:bg-black/5"
                             aria-label={dayDesc}
                             title={dayDesc}
                           >
@@ -1003,7 +1118,7 @@ export function HebbDemoShell({
                         className="col-span-7 py-3 text-xs"
                         style={{ color: "var(--hebb-ink-tertiary)" }}
                       >
-                        Log your first day or tap SOS anytime an urge comes up.
+                        Tap Log or SOS anytime to begin.
                       </div>
                     )}
                   </div>
@@ -1049,9 +1164,9 @@ export function HebbDemoShell({
                   </div>
                 </div>
 
-                {/* Your If-Then Plan (Weekly review tucked neatly onto header row) */}
-                <div
-                  className="pt-4 border-t space-y-1.5"
+                {/* 4. Structured Editable If-Then Plan */}
+                <section
+                  className="pt-4 border-t space-y-2.5"
                   style={{ borderColor: "var(--hebb-border)" }}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1061,22 +1176,146 @@ export function HebbDemoShell({
                     >
                       Your plan
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setReviewOpen(true)}
-                      className="text-xs font-medium underline underline-offset-4"
-                      style={{ color: "var(--hebb-green)" }}
-                    >
-                      Weekly review ({reviewsCompleted}/4)
-                    </button>
+                    <div className="flex items-center gap-3 text-xs">
+                      {!editingPlan && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCueDraft(activeHabit.ifCue);
+                            setActionDraft(activeHabit.thenAction);
+                            setEditingPlan(true);
+                          }}
+                          className="underline underline-offset-4"
+                          style={{ color: "var(--hebb-ink-secondary)" }}
+                        >
+                          Edit
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setReviewOpen(true)}
+                        className="font-medium underline underline-offset-4"
+                        style={{ color: "var(--hebb-green)" }}
+                      >
+                        Weekly review ({reviewsCompleted}/4)
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-sm leading-snug" style={{ color: "var(--hebb-ink)" }}>
-                    If {activeHabit.ifCue.toLowerCase()}, then{" "}
-                    {activeHabit.thenAction.toLowerCase()}.
-                  </p>
-                </div>
 
-                {/* Scoped Per-Addiction Protection / Safeguards Row */}
+                  {editingPlan ? (
+                    <div
+                      className="rounded-lg border p-3 space-y-2.5 text-xs"
+                      style={{
+                        borderColor: "var(--hebb-border)",
+                        backgroundColor: "var(--hebb-surface-elevated)",
+                      }}
+                    >
+                      <label className="block space-y-1">
+                        <span
+                          className="text-[11px] font-semibold uppercase tracking-wide"
+                          style={{ color: "var(--hebb-ink-tertiary)" }}
+                        >
+                          If
+                        </span>
+                        <input
+                          value={cueDraft}
+                          onChange={(e) => setCueDraft(e.target.value)}
+                          className="w-full min-h-[36px] px-2.5 rounded-lg border text-sm focus:outline-none"
+                          style={{
+                            borderColor: "var(--hebb-border)",
+                            backgroundColor: "var(--hebb-surface-recessed)",
+                            color: "var(--hebb-ink)",
+                          }}
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span
+                          className="text-[11px] font-semibold uppercase tracking-wide"
+                          style={{ color: "var(--hebb-green)" }}
+                        >
+                          Then
+                        </span>
+                        <input
+                          value={actionDraft}
+                          onChange={(e) => setActionDraft(e.target.value)}
+                          className="w-full min-h-[36px] px-2.5 rounded-lg border text-sm focus:outline-none"
+                          style={{
+                            borderColor: "var(--hebb-border)",
+                            backgroundColor: "var(--hebb-surface-recessed)",
+                            color: "var(--hebb-ink)",
+                          }}
+                        />
+                      </label>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingPlan(false)}
+                          className="min-h-[34px] px-3 rounded-lg border font-medium"
+                          style={{ borderColor: "var(--hebb-border)" }}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextCue = cueDraft.trim();
+                            const nextAct = actionDraft.trim();
+                            if (nextCue && nextAct) {
+                              setHabits((prev) =>
+                                prev.map((h) =>
+                                  h.id === activeHabit.id
+                                    ? { ...h, ifCue: nextCue, thenAction: nextAct }
+                                    : h
+                                )
+                              );
+                              showToast("Plan updated");
+                            }
+                            setEditingPlan(false);
+                          }}
+                          className="min-h-[34px] px-3 rounded-lg font-semibold"
+                          style={{
+                            backgroundColor: "var(--hebb-green)",
+                            color: "var(--hebb-surface-elevated)",
+                          }}
+                        >
+                          Save
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className="rounded-lg border divide-y text-sm"
+                      style={{
+                        borderColor: "var(--hebb-border)",
+                        backgroundColor: "var(--hebb-surface-elevated)",
+                      }}
+                    >
+                      <div className="px-3.5 py-2.5 flex items-baseline gap-2.5">
+                        <span
+                          className="text-[11px] font-semibold uppercase tracking-wide w-9 shrink-0"
+                          style={{ color: "var(--hebb-ink-tertiary)" }}
+                        >
+                          If
+                        </span>
+                        <span className="leading-snug">{activeHabit.ifCue}</span>
+                      </div>
+                      <div
+                        className="px-3.5 py-2.5 flex items-baseline gap-2.5"
+                        style={{ borderColor: "var(--hebb-border)" }}
+                      >
+                        <span
+                          className="text-[11px] font-semibold uppercase tracking-wide w-9 shrink-0"
+                          style={{ color: "var(--hebb-green)" }}
+                        >
+                          Then
+                        </span>
+                        <span className="leading-snug">{activeHabit.thenAction}</span>
+                      </div>
+                    </div>
+                  )}
+                </section>
+
+                {/* 5. Scoped Protection / Safeguards */}
                 <div
                   className="pt-4 border-t flex items-center justify-between gap-3"
                   style={{ borderColor: "var(--hebb-border)" }}
@@ -1099,7 +1338,7 @@ export function HebbDemoShell({
                   <button
                     type="button"
                     onClick={() => setProtectionOpen(true)}
-                    className="min-h-[34px] px-3.5 rounded-full border text-xs font-medium shrink-0"
+                    className="min-h-[34px] px-3 rounded-lg border text-xs font-medium shrink-0"
                     style={{
                       borderColor: "var(--hebb-border)",
                       color: "var(--hebb-ink)",
@@ -1108,11 +1347,156 @@ export function HebbDemoShell({
                     Manage
                   </button>
                 </div>
+
+                {/* 6. Scene & Appearance (Moved directly onto Home! Concise 5-7 word labels) */}
+                <section
+                  className="pt-4 border-t space-y-3"
+                  style={{ borderColor: "var(--hebb-border)" }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3
+                      className="text-xs font-medium"
+                      style={{ color: "var(--hebb-ink-secondary)" }}
+                    >
+                      Scene &amp; appearance
+                    </h3>
+                  </div>
+
+                  {/* 3-way System | Light | Dark */}
+                  <div
+                    className="grid grid-cols-3 p-0.5 rounded-lg border text-xs"
+                    style={{
+                      borderColor: "var(--hebb-border)",
+                      backgroundColor: "var(--hebb-surface-recessed)",
+                    }}
+                    role="group"
+                    aria-label="Theme preference"
+                  >
+                    {(
+                      [
+                        ["system", "System"],
+                        ["light", "Light"],
+                        ["dark", "Dark"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={themePref === id}
+                        onClick={() => setThemePref(id)}
+                        className="min-h-[32px] rounded-md font-medium transition-colors"
+                        style={{
+                          backgroundColor:
+                            themePref === id ? "var(--hebb-surface-elevated)" : "transparent",
+                          color:
+                            themePref === id ? "var(--hebb-ink)" : "var(--hebb-ink-secondary)",
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Concise 3-row radio list (NO "Calming" / "Futuristic" labels) */}
+                  <fieldset>
+                    <div
+                      className="divide-y rounded-lg border overflow-hidden"
+                      style={{
+                        borderColor: "var(--hebb-border)",
+                        backgroundColor: "var(--hebb-surface-elevated)",
+                      }}
+                    >
+                      {ARTWORK_STYLES.map((item) => {
+                        const active = item.id === artwork;
+                        return (
+                          <label
+                            key={item.id}
+                            className="flex items-center gap-3 px-3 py-2.5 cursor-pointer select-none"
+                            style={{
+                              borderColor: "var(--hebb-border)",
+                              backgroundColor: active
+                                ? "var(--hebb-surface-recessed)"
+                                : "transparent",
+                            }}
+                          >
+                            <input
+                              type="radio"
+                              name="home-scene"
+                              value={item.id}
+                              checked={active}
+                              onChange={() => setArtwork(item.id)}
+                              className="w-4 h-4 shrink-0 accent-emerald-700"
+                            />
+                            <span className="flex-1 min-w-0">
+                              <span className="block text-sm font-medium leading-tight">
+                                {item.name}
+                              </span>
+                              <span
+                                className="block text-xs leading-snug mt-0.5"
+                                style={{ color: "var(--hebb-ink-secondary)" }}
+                              >
+                                {item.desc}
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                </section>
+
+                {/* 7. Next Milestone + Honest AI Coming Soon Row */}
+                <section
+                  className="pt-4 border-t space-y-3"
+                  style={{ borderColor: "var(--hebb-border)" }}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs tabular-nums">
+                      <span style={{ color: "var(--hebb-ink-secondary)" }}>
+                        Next milestone: {nextMilestone} days clear
+                      </span>
+                      <span style={{ color: "var(--hebb-ink-tertiary)" }}>
+                        {daysToMilestone === 0 ? "Reached" : `${daysToMilestone}d away`}
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 w-full rounded-full overflow-hidden"
+                      style={{ backgroundColor: "var(--hebb-surface-recessed)" }}
+                    >
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${milestonePct}%`,
+                          backgroundColor: "var(--hebb-green)",
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div
+                    className="rounded-lg border px-3.5 py-2.5 flex items-center justify-between text-xs"
+                    style={{
+                      borderColor: "var(--hebb-border)",
+                      backgroundColor: "var(--hebb-surface-elevated)",
+                    }}
+                  >
+                    <span style={{ color: "var(--hebb-ink-secondary)" }}>AI coaching</span>
+                    <span
+                      className="px-1.5 py-0.5 rounded border text-[10px] font-medium"
+                      style={{
+                        borderColor: "var(--hebb-border)",
+                        color: "var(--hebb-ink-tertiary)",
+                      }}
+                    >
+                      Coming soon
+                    </span>
+                  </div>
+                </section>
               </div>
             </div>
           )}
 
-          {/* ==================== TAB 2: INSIGHTS (COMPACT & PER-ADDICTION) ==================== */}
+          {/* ==================== TAB 2: INSIGHTS ==================== */}
           {tab === "insights" && (
             <div className="px-5 pt-4 pb-6 space-y-5">
               <p className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
@@ -1173,7 +1557,7 @@ export function HebbDemoShell({
                 )}
               </div>
 
-              {/* Compact 7×12 Horizontal Calendar Rhythm (~109px tall, NOT 35% of screen!) */}
+              {/* Compact 7×12 Horizontal Calendar Rhythm */}
               <section className="space-y-2">
                 <div className="flex items-baseline justify-between">
                   <h2
@@ -1188,7 +1572,6 @@ export function HebbDemoShell({
                 </div>
 
                 <div className="flex gap-1.5 items-start">
-                  {/* Weekday labels on left */}
                   <div
                     className="grid grid-rows-7 gap-[3px] pt-[16px] text-[10px] leading-none shrink-0 w-3.5 text-center"
                     style={{ color: "var(--hebb-ink-tertiary)" }}
@@ -1203,7 +1586,6 @@ export function HebbDemoShell({
                     <span className="h-[13px] flex items-center justify-center" />
                   </div>
 
-                  {/* Month header + compact 12-column × 7-row tile matrix */}
                   <div className="flex-1 min-w-0">
                     <div
                       className="grid grid-cols-12 gap-[3px] mb-1 text-[10px] leading-none"
@@ -1296,7 +1678,7 @@ export function HebbDemoShell({
                 </div>
               </section>
 
-              {/* Continuity by Level with Proportional Bars */}
+              {/* Continuity by Level */}
               <section
                 className="pt-4 border-t space-y-2.5"
                 style={{ borderColor: "var(--hebb-border)" }}
@@ -1369,7 +1751,7 @@ export function HebbDemoShell({
                 </div>
               </section>
 
-              {/* 24-Hour Vulnerable Hours + Sleep Filter */}
+              {/* 24-Hour Vulnerable Hours + Real Checkbox Filter */}
               <section
                 className="pt-4 border-t space-y-2.5"
                 style={{ borderColor: "var(--hebb-border)" }}
@@ -1381,17 +1763,22 @@ export function HebbDemoShell({
                   >
                     Vulnerable hours
                   </h2>
-                  <button
-                    type="button"
-                    onClick={() => setSleepFilterShort((v) => !v)}
-                    className="min-h-[30px] px-3 rounded-full text-xs font-medium border"
+                  <label
+                    className="inline-flex items-center gap-1.5 text-xs cursor-pointer select-none"
                     style={{
-                      borderColor: sleepFilterShort ? "var(--hebb-amber)" : "var(--hebb-border)",
-                      color: sleepFilterShort ? "var(--hebb-amber)" : "var(--hebb-ink-secondary)",
+                      color: sleepFilterShort
+                        ? "var(--hebb-amber)"
+                        : "var(--hebb-ink-secondary)",
                     }}
                   >
-                    {sleepFilterShort ? "Under 6h sleep" : "Filter <6h sleep"}
-                  </button>
+                    <input
+                      type="checkbox"
+                      checked={sleepFilterShort}
+                      onChange={(e) => setSleepFilterShort(e.target.checked)}
+                      className="w-3.5 h-3.5 accent-amber-600"
+                    />
+                    <span>Only &lt;6h sleep</span>
+                  </label>
                 </div>
                 <div className="flex items-end gap-[2px] h-14">
                   {insightsAnalytics.bins.map((cnt, h) => {
@@ -1429,7 +1816,7 @@ export function HebbDemoShell({
                 </div>
               </section>
 
-              {/* Top Triggers Breakdown */}
+              {/* Top Triggers */}
               <section
                 className="pt-4 border-t space-y-2.5"
                 style={{ borderColor: "var(--hebb-border)" }}
@@ -1470,12 +1857,12 @@ export function HebbDemoShell({
                   </div>
                 ) : (
                   <p className="text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
-                    No triggers tagged for {activeHabit.name} yet.
+                    No triggers tagged yet.
                   </p>
                 )}
               </section>
 
-              {/* Dynamic Per-Addiction Weekly Summary */}
+              {/* Honest AI Pattern Summary — Coming Soon */}
               <section
                 className="pt-4 border-t space-y-1.5"
                 style={{ borderColor: "var(--hebb-border)" }}
@@ -1485,30 +1872,32 @@ export function HebbDemoShell({
                     className="text-base font-semibold tracking-tight"
                     style={{ fontFamily: "var(--hebb-serif)" }}
                   >
-                    Weekly summary
+                    AI pattern summary
                   </h3>
-                  <span className="text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
-                    {isPlusSubscribed ? "Active" : "Plus"}
+                  <span
+                    className="px-1.5 py-0.5 rounded border text-[10px] font-medium"
+                    style={{
+                      borderColor: "var(--hebb-border)",
+                      color: "var(--hebb-ink-tertiary)",
+                    }}
+                  >
+                    Coming soon
                   </span>
                 </div>
                 <p className="text-xs leading-relaxed" style={{ color: "var(--hebb-ink-secondary)" }}>
-                  {insightsAnalytics.summaryText}
-                </p>
-                <p className="text-[11px]" style={{ color: "var(--hebb-ink-tertiary)" }}>
-                  Automated timing note · non-clinical
+                  Weekly trigger notes arrive once AI launches.
                 </p>
               </section>
             </div>
           )}
 
-          {/* ==================== TAB 3: RESEARCH (WITH BRAIN ANATOMY ATLAS) ==================== */}
+          {/* ==================== TAB 3: RESEARCH ==================== */}
           {tab === "research" && (
             <div className="px-5 pt-4 pb-6 space-y-5">
               <p className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
                 {activeHabit.name} · {habitScopedStudies.length} peer-reviewed studies
               </p>
 
-              {/* Mid-Sagittal Brain Anatomy & Circuits Atlas */}
               <BrainAtlasSvg
                 habit={activeHabit}
                 onOpenStudy={(id) => {
@@ -1517,23 +1906,31 @@ export function HebbDemoShell({
                 }}
               />
 
-              {/* Topic Filters */}
-              <div className="flex flex-wrap gap-1.5">
+              {/* Crisp rectangular segmented topic filter */}
+              <div
+                className="grid grid-cols-5 p-0.5 rounded-lg border text-xs"
+                style={{
+                  borderColor: "var(--hebb-border)",
+                  backgroundColor: "var(--hebb-surface-recessed)",
+                }}
+                role="group"
+                aria-label="Filter studies by topic"
+              >
                 {(["All", "Urges", "Sleep", "Habits", "Ethics"] as const).map((tp) => {
                   const active = researchTopic === tp;
                   return (
                     <button
                       key={tp}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => {
                         setResearchTopic(tp);
                         setHighlightedStudyId(null);
                       }}
-                      className="min-h-[34px] px-3.5 rounded-full border text-xs font-medium"
+                      className="min-h-[32px] rounded-md font-medium truncate transition-colors"
                       style={{
-                        borderColor: active ? "var(--hebb-ink)" : "var(--hebb-border)",
-                        backgroundColor: active ? "var(--hebb-ink)" : "transparent",
-                        color: active ? "var(--hebb-surface-elevated)" : "var(--hebb-ink-secondary)",
+                        backgroundColor: active ? "var(--hebb-surface-elevated)" : "transparent",
+                        color: active ? "var(--hebb-ink)" : "var(--hebb-ink-secondary)",
                       }}
                     >
                       {tp}
@@ -1542,7 +1939,6 @@ export function HebbDemoShell({
                 })}
               </div>
 
-              {/* Study Cards */}
               <div className="divide-y border-t" style={{ borderColor: "var(--hebb-border)" }}>
                 {filteredStudies.map((s) => {
                   const hl = highlightedStudyId === s.id;
@@ -1558,7 +1954,7 @@ export function HebbDemoShell({
                         marginRight: hl ? "-12px" : 0,
                         paddingLeft: hl ? "12px" : 0,
                         paddingRight: hl ? "12px" : 0,
-                        borderRadius: hl ? "12px" : 0,
+                        borderRadius: hl ? "8px" : 0,
                       }}
                     >
                       <div
@@ -1592,13 +1988,83 @@ export function HebbDemoShell({
               </div>
             </div>
           )}
+
+          {/* ==================== TAB 4: DEDICATED SETTINGS TAB ==================== */}
+          {tab === "settings" && (
+            <SettingsTabView
+              habit={activeHabit}
+              scenario={scenario}
+              hasLiveData={Boolean(sourceIncidents && sourceIncidents.length > 0)}
+              useLiveData={useLiveData}
+              isPlusSubscribed={isPlusSubscribed}
+              reviewsCompleted={reviewsCompleted}
+              storeDiaryNotes={storeDiaryNotes}
+              crashDiagnostics={crashDiagnostics}
+              remindWeeklyReview={remindWeeklyReview}
+              stealthNotifications={stealthNotifications}
+              remindEveningCheckIn={remindEveningCheckIn}
+              onUpdateRolloverHour={(hour) =>
+                setHabits((prev) =>
+                  prev.map((h) =>
+                    h.id === activeHabit.id ? { ...h, wakeRolloverHour: hour } : h
+                  )
+                )
+              }
+              onUpdateBandCount={(bandCount) => {
+                setHabits((prev) =>
+                  prev.map((h) => (h.id === activeHabit.id ? { ...h, bandCount } : h))
+                );
+                showToast(`Set to ${bandCount} tiers`);
+              }}
+              onUpdateLabels={(customBandLabels) =>
+                setHabits((prev) =>
+                  prev.map((h) =>
+                    h.id === activeHabit.id ? { ...h, customBandLabels } : h
+                  )
+                )
+              }
+              onToggleStoreDiary={(v) => {
+                setStoreDiaryNotes(v);
+                showToast(v ? "Diary storage enabled" : "Diary storage paused");
+              }}
+              onToggleCrashDiagnostics={(v) => {
+                setCrashDiagnostics(v);
+                showToast(v ? "Diagnostics enabled" : "Diagnostics off");
+              }}
+              onToggleReminder={(key, v) => {
+                if (key === "weekly") setRemindWeeklyReview(v);
+                if (key === "stealth") setStealthNotifications(v);
+                if (key === "evening") setRemindEveningCheckIn(v);
+                showToast("Reminder preference saved");
+              }}
+              onTogglePlus={() => {
+                const prev = isPlusSubscribed;
+                setIsPlusSubscribed(!prev);
+                showToast(
+                  !prev ? "Hebb Plus trial started (demo)" : "Hebb Plus canceled (demo)",
+                  () => setIsPlusSubscribed(prev)
+                );
+              }}
+              onRestorePurchases={() => showToast("No prior purchases found (demo)")}
+              onExportJson={handleExportJson}
+              onExportCsv={handleExportCsv}
+              onClearDiaryNotesOnly={handleClearDiaryNotesOnly}
+              onDeleteAccount={handleDeleteAccount}
+              onPasswordUpdated={(msg) => showToast(msg)}
+              onSignOutAllDevices={() => showToast("All demo sessions signed out")}
+              onSelectScenario={applyScenario}
+              onToggleLiveData={() => setUseLiveData((v) => !v)}
+              onOpenOnboarding={() => setOnboardingOpen(true)}
+              onSwitchToClassic={onSwitchToClassic}
+            />
+          )}
         </main>
 
         {/* Floating Undo Toast */}
         {undoState && (
           <div className="px-4 pb-2 pt-1 shrink-0 z-30">
             <div
-              className="w-full min-h-[42px] px-4 rounded-full flex items-center justify-between gap-3 text-xs shadow-lg"
+              className="w-full min-h-[40px] px-3.5 rounded-lg flex items-center justify-between gap-3 text-xs shadow-lg"
               style={{
                 backgroundColor: "var(--hebb-ink)",
                 color: "var(--hebb-surface-elevated)",
@@ -1623,23 +2089,21 @@ export function HebbDemoShell({
           </div>
         )}
 
-        {/* Pinned 3-Tab Bottom Navigation Bar + Clear + Log Action */}
+        {/* Uniform 4-Tab Bottom Navigation Bar (Home | Insights | Research | Settings) */}
         <footer
-          className="shrink-0 border-t px-3 py-2 flex items-center gap-2 z-20"
+          className="shrink-0 border-t px-2 py-1.5 z-20"
           style={{
             borderColor: "var(--hebb-border)",
             backgroundColor: "var(--hebb-surface-elevated)",
           }}
         >
-          <nav
-            className="flex-1 grid grid-cols-3 gap-0.5"
-            aria-label="Primary navigation"
-          >
+          <nav className="grid grid-cols-4 gap-0.5" aria-label="Primary navigation">
             {(
               [
                 ["home", "Home", Home],
                 ["insights", "Insights", BarChart3],
                 ["research", "Research", BookOpen],
+                ["settings", "Settings", Settings],
               ] as const
             ).map(([id, label, Icon]) => {
               const active = tab === id;
@@ -1648,9 +2112,11 @@ export function HebbDemoShell({
                   key={id}
                   type="button"
                   onClick={() => setTab(id)}
-                  className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
+                  aria-current={active ? "page" : undefined}
+                  className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
                   style={{
                     color: active ? "var(--hebb-green)" : "var(--hebb-ink-secondary)",
+                    backgroundColor: active ? "var(--hebb-surface-recessed)" : "transparent",
                     fontWeight: active ? 600 : 400,
                   }}
                 >
@@ -1660,26 +2126,14 @@ export function HebbDemoShell({
               );
             })}
           </nav>
-
-          <button
-            type="button"
-            onClick={() => setLogOpen(true)}
-            className="min-h-[44px] px-4 rounded-full shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
-            style={{
-              backgroundColor: "var(--hebb-green)",
-              color: "var(--hebb-surface-elevated)",
-            }}
-            aria-label="Log entry"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Log</span>
-          </button>
         </footer>
 
         {/* Sheets & Overlays */}
         <QuickLogSheet
           open={logOpen}
           habit={activeHabit}
+          todayCurrentBand={todayRecord?.band || "clean"}
+          yesterdayCurrentBand={yesterdayRecord?.band || "clean"}
           onClose={() => setLogOpen(false)}
           onSave={handleSaveEntry}
         />
@@ -1695,6 +2149,7 @@ export function HebbDemoShell({
           habit={activeHabit}
           onClose={() => setSosOpen(false)}
           onUrgePassed={handleUrgePassed}
+          onOpenLog={() => setLogOpen(true)}
         />
         <HabitProtectionSheet
           open={protectionOpen}
@@ -1715,9 +2170,7 @@ export function HebbDemoShell({
             const prevRev = reviewsCompleted;
             setHabits((list) =>
               list.map((h) =>
-                h.id === activeHabit.id
-                  ? { ...h, ifCue: cue, thenAction: action }
-                  : h
+                h.id === activeHabit.id ? { ...h, ifCue: cue, thenAction: action } : h
               )
             );
             setReviewsCompleted((c) => Math.min(4, c + 1));
@@ -1726,49 +2179,6 @@ export function HebbDemoShell({
               setReviewsCompleted(prevRev);
             });
           }}
-        />
-        <SettingsSheet
-          open={settingsOpen}
-          artwork={artwork}
-          theme={theme}
-          habit={activeHabit}
-          scenario={scenario}
-          hasLiveData={Boolean(sourceIncidents && sourceIncidents.length > 0)}
-          useLiveData={useLiveData}
-          isPlusSubscribed={isPlusSubscribed}
-          reviewsCompleted={reviewsCompleted}
-          onSelectArtwork={setArtwork}
-          onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
-          onUpdateRolloverHour={(hour) =>
-            setHabits((prev) =>
-              prev.map((h) =>
-                h.id === activeHabit.id ? { ...h, wakeRolloverHour: hour } : h
-              )
-            )
-          }
-          onUpdateLabels={(customBandLabels) =>
-            setHabits((prev) =>
-              prev.map((h) =>
-                h.id === activeHabit.id ? { ...h, customBandLabels } : h
-              )
-            )
-          }
-          onTogglePlus={() => {
-            const prev = isPlusSubscribed;
-            setIsPlusSubscribed(!prev);
-            showToast(
-              !prev ? "Hebb Plus trial started (demo)" : "Hebb Plus canceled (demo)",
-              () => setIsPlusSubscribed(prev)
-            );
-          }}
-          onRestorePurchases={() => showToast("No prior purchases found (demo)")}
-          onExportData={handleExportData}
-          onDeleteAccount={handleDeleteAccount}
-          onSelectScenario={applyScenario}
-          onToggleLiveData={() => setUseLiveData((v) => !v)}
-          onOpenOnboarding={() => setOnboardingOpen(true)}
-          onSwitchToClassic={onSwitchToClassic}
-          onClose={() => setSettingsOpen(false)}
         />
         <OnboardingSheet
           open={onboardingOpen}

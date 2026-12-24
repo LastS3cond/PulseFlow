@@ -6,6 +6,8 @@ export type ArtworkStyle = "valley_path" | "coastal_rail" | "neural_horizon";
 
 export type ThemeMode = "light" | "dark";
 
+export type ThemePreference = "system" | "light" | "dark";
+
 export type JunctionState =
   | "calm"
   | "amber_pulse"

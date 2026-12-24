@@ -16,30 +16,26 @@ export const HALT_TRIGGERS = [
 export const ARTWORK_STYLES: Array<{
   id: ArtworkStyle;
   name: string;
-  mood: "Calming" | "Futuristic";
   tier: "Default" | "Plus";
   desc: string;
 }> = [
   {
     id: "valley_path",
     name: "Valley Path",
-    mood: "Calming",
     tier: "Default",
-    desc: "Painterly misty valley where grass reclaims the old road as the sunlit trail matures.",
+    desc: "Sunlit trail over a misty valley.",
   },
   {
     id: "coastal_rail",
     name: "Coastal Rail",
-    mood: "Calming",
     tier: "Plus",
-    desc: "Quiet mountain viaduct turnout with a retired siding and warm distant station light.",
+    desc: "Mainline viaduct over a quiet bay.",
   },
   {
     id: "neural_horizon",
     name: "Neural Horizon",
-    mood: "Futuristic",
     tier: "Plus",
-    desc: "Translucent optical cortex with flowing light pulses tracing active pathways.",
+    desc: "Competing brain pathways shifting over time.",
   },
 ];
 
@@ -380,7 +376,7 @@ export const BRAIN_REGIONS: BrainRegion[] = [
     name: "dlPFC & Anterior Cingulate",
     shortLabel: "dlPFC / ACC",
     summary:
-      "Top-down executive braking that weighs long-term goals over immediate impulses. Sleep below 6 hours noticeably degrades its Go/No-Go stopping power.",
+      "Top-down executive braking over impulses; sleeping under 6 hours noticeably lowers control.",
     studyId: "demos2016",
     studyCite: "Demos et al., 2016 · PMID: 27267950",
     pathD: "M 66 96 C 74 56, 122 36, 182 40 C 188 54, 178 68, 152 74 C 122 78, 98 88, 86 104 Z",
@@ -390,7 +386,7 @@ export const BRAIN_REGIONS: BrainRegion[] = [
     name: "Orbitofrontal Cortex (OFC)",
     shortLabel: "OFC",
     summary:
-      "Recalibrates reward value over time without harsh self-blame. Non-punitive tracking helps the OFC learn from slips rather than spiraling into all-or-nothing binges.",
+      "Recalibrates reward value gently over time without triggering shame-driven binge spirals.",
     studyId: "marlatt2004",
     studyCite: "Witkiewitz & Marlatt, 2004 · PMID: 15149263",
     pathD: "M 62 114 C 72 108, 88 112, 110 118 C 116 132, 106 146, 86 148 C 70 146, 60 132, 62 114 Z",
@@ -400,7 +396,7 @@ export const BRAIN_REGIONS: BrainRegion[] = [
     name: "Dorsal Striatum",
     shortLabel: "Dorsal Striatum",
     summary:
-      "Automates repeated habit loops into thick low-effort pathways. Consistent clean days and cue friction weaken this groove gradually toward a quiet memory.",
+      "Stores automatic habit loops that gradually quiet down across consistent clear days.",
     studyId: "silverman2023",
     studyCite: "Silverman & Barasch, 2023 · JCR",
     pathD: "M 124 94 C 148 80, 188 82, 204 102 C 194 118, 166 122, 134 112 Z",
@@ -410,7 +406,7 @@ export const BRAIN_REGIONS: BrainRegion[] = [
     name: "Ventral Striatum",
     shortLabel: "Ventral Striatum",
     summary:
-      "Fires aggressively in anticipation of predictive cues long before consumption starts. Blocking adult and gambling domains interrupts this loop before anticipation peaks.",
+      "Fires in anticipation of predictive cues before an urge turns into action.",
     studyId: "gola2017",
     studyCite: "Gola et al., 2017 · PMID: 28409565",
     pathD: "M 114 116 C 128 110, 148 116, 148 134 C 138 144, 118 142, 112 128 Z",
@@ -420,7 +416,7 @@ export const BRAIN_REGIONS: BrainRegion[] = [
     name: "Extended Amygdala",
     shortLabel: "Amygdala",
     summary:
-      "Drives acute withdrawal distress, restlessness, and panic urges during stress spikes. Cyclic physiological sighing calms autonomic arousal directly.",
+      "Drives stress restlessness and urgency; slow exhales calm its arousal response quickly.",
     studyId: "balban2023",
     studyCite: "Balban et al., 2023 · PMID: 36630953",
     pathD: "M 156 128 C 172 122, 194 128, 194 146 C 180 158, 160 156, 152 142 Z",
