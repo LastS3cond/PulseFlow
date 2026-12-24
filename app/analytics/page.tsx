@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { DashboardIncident, getDashboardData } from "@/app/actions/incidents";
 import { HeatmapGrid } from "@/components/dashboard/HeatmapGrid";
 import { DayInspectionDrawer } from "@/components/dashboard/DayInspectionDrawer";
@@ -10,6 +11,7 @@ import { computeMacroStats } from "@/lib/telemetry/scoring";
 import { Clock } from "lucide-react";
 
 export default function AnalyticsPage() {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [incidents, setIncidents] = useState<DashboardIncident[]>([]);
   const [inceptionDate, setInceptionDate] = useState<string>(new Date().toISOString());
@@ -85,7 +87,18 @@ export default function AnalyticsPage() {
     <div className="min-h-screen bg-bg text-main">
       <div className="max-w-[760px] mx-auto px-3.5 sm:px-4 py-4 sm:py-6 flex flex-col gap-4">
         {/* Top Header */}
-        <Header currentTab="analytics" onRefresh={loadData} />
+        <Header
+          currentTab="analytics"
+          onRefresh={loadData}
+          onSwitchToHebb={() => {
+            try {
+              localStorage.setItem("trajectory_ui_mode", "hebb");
+            } catch {
+              // ignore storage errors
+            }
+            router.push("/?ui=hebb");
+          }}
+        />
 
         {/* 1. Historical Weekly Medians (Total & Per-Color) */}
         <section className="bg-surface rounded-xl border border-border p-3.5 sm:p-4 space-y-3">

@@ -14,9 +14,11 @@ import { IntakeModal } from "@/components/modals/IntakeModal";
 import { ImportModal } from "@/components/modals/ImportModal";
 import { ExportModal } from "@/components/modals/ExportModal";
 import { VaultSetupModal } from "@/components/modals/VaultSetupModal";
+import { HebbDemoShell } from "@/components/hebb/HebbDemoShell";
 import { Plus, Lock } from "lucide-react";
 
 export default function DashboardPage() {
+  const [uiMode, setUiMode] = useState<"classic" | "hebb">("classic");
   const [loading, setLoading] = useState(true);
   const [incidents, setIncidents] = useState<DashboardIncident[]>([]);
   const [vaultStatus, setVaultStatus] = useState<VaultStatus>({ initialized: false });
@@ -31,6 +33,34 @@ export default function DashboardPage() {
     dateStr: string;
     incidents: DashboardIncident[];
   } | null>(null);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("ui");
+      if (q === "hebb" || q === "classic") {
+        setUiMode(q);
+        localStorage.setItem("trajectory_ui_mode", q);
+      } else {
+        const saved = localStorage.getItem("trajectory_ui_mode");
+        if (saved === "hebb") setUiMode("hebb");
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const switchUiMode = useCallback((next: "classic" | "hebb") => {
+    setUiMode(next);
+    try {
+      localStorage.setItem("trajectory_ui_mode", next);
+      const url = new URL(window.location.href);
+      url.searchParams.set("ui", next);
+      window.history.replaceState({}, "", url.toString());
+    } catch {
+      // Ignore storage/history errors
+    }
+  }, []);
 
   const loadData = useCallback(async () => {
     try {
@@ -71,6 +101,15 @@ export default function DashboardPage() {
     return calculateStreaks(incidents, todayStr, inceptionDate, nowMs);
   }, [incidents, todayStr, inceptionDate, nowMs]);
 
+  if (uiMode === "hebb") {
+    return (
+      <HebbDemoShell
+        sourceIncidents={incidents}
+        onSwitchToClassic={() => switchUiMode("classic")}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-bg text-main">
       <div className="max-w-[640px] md:max-w-[760px] mx-auto px-3.5 sm:px-4 py-3.5 sm:py-6 flex flex-col gap-3.5">
@@ -81,6 +120,7 @@ export default function DashboardPage() {
           onOpenLog={() => setIsIntakeOpen(true)}
           onOpenImport={() => setIsImportOpen(true)}
           onOpenExport={() => setIsExportOpen(true)}
+          onSwitchToHebb={() => switchUiMode("hebb")}
           isVaultInitialized={vaultStatus.initialized}
         />
 

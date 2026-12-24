@@ -12,6 +12,7 @@ import {
   RefreshCw,
   MoreVertical,
   X,
+  Layers,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -20,6 +21,7 @@ interface HeaderProps {
   onOpenLog?: () => void;
   onOpenImport?: () => void;
   onOpenExport?: () => void;
+  onSwitchToHebb?: () => void;
   isVaultInitialized?: boolean;
 }
 
@@ -29,6 +31,7 @@ export function Header({
   onOpenLog,
   onOpenImport,
   onOpenExport,
+  onSwitchToHebb,
   isVaultInitialized = true,
 }: HeaderProps) {
   const router = useRouter();
@@ -94,6 +97,18 @@ export function Header({
 
           {/* Desktop Action Buttons */}
           <div className="hidden sm:flex items-center gap-1.5">
+            {onSwitchToHebb && (
+              <button
+                type="button"
+                onClick={onSwitchToHebb}
+                title="Switch to New UI (Hebb Editorial)"
+                className="px-2.5 py-1.5 rounded-lg bg-surface border border-accent/50 text-accent font-semibold text-xs flex items-center gap-1 hover:bg-accent/10 transition-colors"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>New UI</span>
+              </button>
+            )}
+
             {onOpenLog && (
               <button
                 onClick={onOpenLog}
@@ -178,6 +193,20 @@ export function Header({
             </div>
 
             <div className="space-y-1.5 pt-1">
+              {onSwitchToHebb && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    onSwitchToHebb();
+                  }}
+                  className="w-full p-2.5 rounded-xl bg-surface-subtle border border-accent/40 text-accent font-semibold text-xs flex items-center gap-2.5 justify-start"
+                >
+                  <Layers className="w-4 h-4" />
+                  <span>Switch to New UI (Hebb)</span>
+                </button>
+              )}
+
               {onOpenLog && (
                 <button
                   onClick={() => {
