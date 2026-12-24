@@ -40,6 +40,8 @@ export interface SettingsTabViewProps {
   onExportCsv: () => void;
   onClearDiaryNotesOnly: () => void;
   onDeleteWorkspaceData: () => void;
+  onChangePlanTier: (tier: "free" | "plus") => void;
+  onSetReviewsCompleted: (count: number) => void;
 }
 
 function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
@@ -91,6 +93,8 @@ export function SettingsTabView({
   onExportCsv,
   onClearDiaryNotesOnly,
   onDeleteWorkspaceData,
+  onChangePlanTier,
+  onSetReviewsCompleted,
 }: SettingsTabViewProps) {
   const [view, setView] = useState<SettingsView>("root");
   const [confirmClearNotes, setConfirmClearNotes] = useState(false);
@@ -248,14 +252,14 @@ export function SettingsTabView({
                 <div>
                   <div className="text-sm font-medium">Plan &amp; billing</div>
                   <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                    Included in v1 Free · Plus roadmap
+                    Switch Free ↔ Plus to review features
                   </div>
                 </div>
                 <span
                   className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
                   style={{ color: "var(--hebb-green)" }}
                 >
-                  {isPlus ? "Hebb Plus" : "Free · v1"}
+                  {isPlus ? "Plus · Review" : "Free · v1"}
                   <ChevronRight className="w-4 h-4" />
                 </span>
               </button>
@@ -456,22 +460,94 @@ export function SettingsTabView({
           <SubHeader title="Plan & billing" onBack={goRoot} />
 
           <div
+            className="rounded-lg border p-3.5 space-y-2.5 text-xs"
+            style={{
+              borderColor: "var(--hebb-border)",
+              backgroundColor: "var(--hebb-surface-elevated)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold" style={{ color: "var(--hebb-ink)" }}>
+                Preview plan (review mode)
+              </span>
+              <span
+                className="px-1.5 py-0.5 rounded border text-[10px] font-medium"
+                style={{
+                  borderColor: "var(--hebb-border)",
+                  color: "var(--hebb-ink-secondary)",
+                }}
+              >
+                No charge
+              </span>
+            </div>
+            <div
+              className="grid grid-cols-2 p-0.5 rounded-lg border"
+              style={{
+                borderColor: "var(--hebb-border)",
+                backgroundColor: "var(--hebb-surface-recessed)",
+              }}
+              role="group"
+              aria-label="Preview plan"
+            >
+              {(
+                [
+                  ["free", "Free (v1)"],
+                  ["plus", "Plus (all features)"],
+                ] as const
+              ).map(([tier, label]) => {
+                const active = (tier === "plus") === isPlus;
+                return (
+                  <button
+                    key={tier}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangePlanTier(tier)}
+                    className="min-h-[36px] rounded-md font-medium transition-colors"
+                    style={{
+                      backgroundColor: active ? "var(--hebb-surface-elevated)" : "transparent",
+                      color: active ? "var(--hebb-ink)" : "var(--hebb-ink-secondary)",
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] leading-snug" style={{ color: "var(--hebb-ink-tertiary)" }}>
+              Switches live between Free (v1) and Plus to review gated habits, scenes, custom tier labels, history depth, and blocker limits.
+            </p>
+          </div>
+
+          <div
             className="rounded-lg border p-4 space-y-3 text-xs"
             style={{
-              borderColor: "var(--hebb-green)",
+              borderColor: !isPlus ? "var(--hebb-green)" : "var(--hebb-border)",
               backgroundColor: "var(--hebb-surface-elevated)",
             }}
           >
             <div className="flex items-baseline justify-between gap-2">
               <div>
-                <div className="text-sm font-semibold">Free plan · v1</div>
+                <div className="text-sm font-semibold flex items-center gap-2">
+                  <span>Free plan · v1</span>
+                  {!isPlus && (
+                    <span
+                      className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                      style={{
+                        backgroundColor: "var(--hebb-surface-recessed)",
+                        color: "var(--hebb-green)",
+                      }}
+                    >
+                      Active
+                    </span>
+                  )}
+                </div>
                 <div style={{ color: "var(--hebb-ink-secondary)" }}>
                   Core recovery &amp; SOS free forever
                 </div>
               </div>
               <span
                 className="tabular-nums font-semibold"
-                style={{ color: "var(--hebb-green)" }}
+                style={{ color: !isPlus ? "var(--hebb-green)" : "var(--hebb-ink-secondary)" }}
               >
                 $0
               </span>
@@ -481,7 +557,10 @@ export function SettingsTabView({
               className="pt-3 border-t space-y-1.5"
               style={{ borderColor: "var(--hebb-border)", color: "var(--hebb-ink-secondary)" }}
             >
-              <div className="text-[11px] font-semibold uppercase tracking-wider pb-0.5" style={{ color: "var(--hebb-ink-tertiary)" }}>
+              <div
+                className="text-[11px] font-semibold uppercase tracking-wider pb-0.5"
+                style={{ color: "var(--hebb-ink-tertiary)" }}
+              >
                 Included in Free (v1)
               </div>
               {[
@@ -499,23 +578,53 @@ export function SettingsTabView({
                 </div>
               ))}
             </div>
+
+            <button
+              type="button"
+              disabled={!isPlus}
+              onClick={() => onChangePlanTier("free")}
+              className="w-full min-h-[38px] rounded-lg border text-center font-medium transition-colors disabled:cursor-default"
+              style={{
+                borderColor: !isPlus ? "var(--hebb-border)" : "var(--hebb-green)",
+                backgroundColor: !isPlus ? "var(--hebb-surface-recessed)" : "transparent",
+                color: !isPlus ? "var(--hebb-ink-secondary)" : "var(--hebb-green)",
+              }}
+            >
+              {!isPlus ? "Active plan" : "Use Free plan"}
+            </button>
           </div>
 
           <div
             className="rounded-lg border p-4 space-y-3 text-xs"
             style={{
-              borderColor: "var(--hebb-border)",
+              borderColor: isPlus ? "var(--hebb-green)" : "var(--hebb-border)",
               backgroundColor: "var(--hebb-surface-elevated)",
             }}
           >
             <div className="flex items-baseline justify-between gap-2">
               <div>
-                <div className="text-sm font-semibold">Hebb Plus (coming in v3)</div>
+                <div className="text-sm font-semibold flex items-center gap-2">
+                  <span>Reroute Plus</span>
+                  {isPlus && (
+                    <span
+                      className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                      style={{
+                        backgroundColor: "var(--hebb-surface-recessed)",
+                        color: "var(--hebb-green)",
+                      }}
+                    >
+                      Active
+                    </span>
+                  )}
+                </div>
                 <div style={{ color: "var(--hebb-ink-secondary)" }}>
                   Optional upgrade — never blocks recovery tools
                 </div>
               </div>
-              <span className="tabular-nums font-medium" style={{ color: "var(--hebb-ink-secondary)" }}>
+              <span
+                className="tabular-nums font-medium"
+                style={{ color: isPlus ? "var(--hebb-green)" : "var(--hebb-ink-secondary)" }}
+              >
                 $5.99/mo · $44.99/yr
               </span>
             </div>
@@ -533,36 +642,73 @@ export function SettingsTabView({
               ].map((item) => (
                 <div key={item} className="flex items-center justify-between gap-2">
                   <span>{item}</span>
-                  <span style={{ color: "var(--hebb-ink-tertiary)" }}>Plus</span>
+                  <span style={{ color: isPlus ? "var(--hebb-green)" : "var(--hebb-ink-tertiary)" }}>
+                    {isPlus ? "Unlocked" : "Plus"}
+                  </span>
                 </div>
               ))}
             </div>
 
             <div
-              className="pt-3 border-t flex items-center justify-between"
+              className="pt-3 border-t flex items-center justify-between gap-2"
               style={{ borderColor: "var(--hebb-border)" }}
             >
-              <span style={{ color: "var(--hebb-ink-secondary)" }}>
-                Voucher ({reviewsCompleted}/4 reviews)
-              </span>
+              <div className="flex items-center gap-2">
+                <span style={{ color: "var(--hebb-ink-secondary)" }}>
+                  Voucher ({reviewsCompleted}/4 reviews)
+                </span>
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Decrease completed reviews"
+                    disabled={reviewsCompleted <= 0}
+                    onClick={() => onSetReviewsCompleted(Math.max(0, reviewsCompleted - 1))}
+                    className="w-6 h-6 rounded border text-xs font-semibold flex items-center justify-center disabled:opacity-40"
+                    style={{
+                      borderColor: "var(--hebb-border)",
+                      backgroundColor: "var(--hebb-surface-recessed)",
+                      color: "var(--hebb-ink)",
+                    }}
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Increase completed reviews"
+                    disabled={reviewsCompleted >= 4}
+                    onClick={() => onSetReviewsCompleted(Math.min(4, reviewsCompleted + 1))}
+                    className="w-6 h-6 rounded border text-xs font-semibold flex items-center justify-center disabled:opacity-40"
+                    style={{
+                      borderColor: "var(--hebb-border)",
+                      backgroundColor: "var(--hebb-surface-recessed)",
+                      color: "var(--hebb-ink)",
+                    }}
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
               <strong
-                className="tabular-nums"
+                className="tabular-nums shrink-0"
                 style={{ color: voucherReady ? "var(--hebb-green)" : "var(--hebb-ink-tertiary)" }}
               >
-                {voucherReady ? "$2.99/mo eligible in v3" : "$2.99/mo at 4/4"}
+                {voucherReady ? "$2.99/mo eligible" : "$2.99/mo at 4/4"}
               </strong>
             </div>
 
-            <div
-              className="rounded-lg border px-3 py-2 text-center font-medium"
+            <button
+              type="button"
+              disabled={isPlus}
+              onClick={() => onChangePlanTier("plus")}
+              className="w-full min-h-[38px] rounded-lg border text-center font-semibold transition-colors disabled:cursor-default"
               style={{
-                borderColor: "var(--hebb-border)",
-                backgroundColor: "var(--hebb-surface-recessed)",
-                color: "var(--hebb-ink-secondary)",
+                borderColor: isPlus ? "var(--hebb-border)" : "var(--hebb-green)",
+                backgroundColor: isPlus ? "var(--hebb-surface-recessed)" : "var(--hebb-green)",
+                color: isPlus ? "var(--hebb-ink-secondary)" : "var(--hebb-surface-elevated)",
               }}
             >
-              Free plan active · Plus billing launches in v3
-            </div>
+              {isPlus ? "Active plan" : "Switch to Plus"}
+            </button>
           </div>
         </div>
       )}
