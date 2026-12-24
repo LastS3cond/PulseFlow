@@ -130,7 +130,7 @@ export async function loadHebbWorkspace(): Promise<HebbBootstrapData> {
       ...DEFAULT_WORKSPACE,
       ...(wsRow || {}),
       id: "default",
-      plan_tier: "free",
+      plan_tier: wsRow?.plan_tier === "plus" ? "plus" : "free",
       habits_meta: (wsRow?.habits_meta as Record<string, HabitMetaPatch>) || {},
       protections: (wsRow?.protections as Record<string, HebbProtectionPayload>) || {},
     };
@@ -305,7 +305,7 @@ export async function clearHebbDayLog(
 }
 
 export async function saveHebbWorkspacePatch(
-  patch: Partial<Omit<HebbWorkspaceRow, "id" | "plan_tier" | "updated_at">>
+  patch: Partial<Omit<HebbWorkspaceRow, "id" | "updated_at">>
 ): Promise<{ success: boolean; error?: string }> {
   if (!hasServerSupabaseEnv()) return { success: true };
 
@@ -314,7 +314,6 @@ export async function saveHebbWorkspacePatch(
     const { error } = await supabase.from("hebb_workspace").upsert(
       {
         id: "default",
-        plan_tier: "free",
         ...patch,
         updated_at: new Date().toISOString(),
       },

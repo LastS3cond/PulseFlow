@@ -71,7 +71,7 @@ interface HebbDemoShellProps {
 
 interface UndoState {
   message: string;
-  restore: () => void;
+  restore?: () => void;
 }
 
 function createInitialProtections(): Record<string, HabitProtectionConfig> {
@@ -170,16 +170,19 @@ function buildHabitsMetaMap(habits: HabitTrack[]): Record<string, HabitMetaPatch
 }
 
 export function HebbDemoShell({ initialData }: HebbDemoShellProps) {
-  // Free plan enforced for v1 testing — no Plus override from localStorage.
-  const isPlus = false;
-
   const ws = initialData.workspace;
-  const initialArtwork: ArtworkStyle = FREE_ARTWORK_IDS.has(ws.artwork)
-    ? ws.artwork
-    : "valley_path";
-  const initialHabitId = FREE_HABIT_IDS.has(ws.active_habit_id)
-    ? ws.active_habit_id
-    : "pornography";
+  const initialPlanTier: "free" | "plus" = ws.plan_tier === "plus" ? "plus" : "free";
+  const [planTier, setPlanTier] = useState<"free" | "plus">(initialPlanTier);
+  const isPlus = planTier === "plus";
+
+  const initialArtwork: ArtworkStyle =
+    initialPlanTier === "plus" || FREE_ARTWORK_IDS.has(ws.artwork)
+      ? ws.artwork
+      : "valley_path";
+  const initialHabitId =
+    initialPlanTier === "plus" || FREE_HABIT_IDS.has(ws.active_habit_id)
+      ? ws.active_habit_id
+      : "pornography";
 
   const [mounted, setMounted] = useState(false);
   const [dbConnected, setDbConnected] = useState(initialData.dbConnected);
@@ -256,15 +259,29 @@ export function HebbDemoShell({ initialData }: HebbDemoShellProps) {
         if (savedPref === "system" || savedPref === "light" || savedPref === "dark") {
           setThemePref(savedPref);
         }
+        const savedPlan = localStorage.getItem("hebb_plan_tier");
+        const resolvedPlan: "free" | "plus" = savedPlan === "plus" ? "plus" : "free";
+        if (savedPlan === "free" || savedPlan === "plus") {
+          setPlanTier(resolvedPlan);
+        }
         const savedHabit = localStorage.getItem("hebb_active_habit");
-        if (savedHabit && FREE_HABIT_IDS.has(savedHabit)) {
+        if (savedHabit && (resolvedPlan === "plus" || FREE_HABIT_IDS.has(savedHabit))) {
           setActiveHabitId(savedHabit);
+        }
+        const savedArtwork = localStorage.getItem("hebb_artwork") as ArtworkStyle | null;
+        if (
+          savedArtwork &&
+          (savedArtwork === "valley_path" ||
+            savedArtwork === "coastal_rail" ||
+            savedArtwork === "neural_horizon") &&
+          (resolvedPlan === "plus" || FREE_ARTWORK_IDS.has(savedArtwork))
+        ) {
+          setArtwork(savedArtwork);
         }
       } catch {
         // ignore storage errors
       }
     }
-    setArtwork("valley_path");
     setMounted(true);
   }, [dbConnected]);
 
@@ -273,10 +290,12 @@ export function HebbDemoShell({ initialData }: HebbDemoShellProps) {
     try {
       localStorage.setItem("hebb_theme_pref", themePref);
       localStorage.setItem("hebb_active_habit", activeHabitId);
+      localStorage.setItem("hebb_plan_tier", planTier);
+      localStorage.setItem("hebb_artwork", artwork);
     } catch {
       // ignore storage errors
     }
-  }, [mounted, themePref, activeHabitId]);
+  }, [mounted, themePref, activeHabitId, planTier, artwork]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -321,7 +340,7 @@ export function HebbDemoShell({ initialData }: HebbDemoShellProps) {
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     setUndoState({
       message,
-      restore: restore || (() => setUndoState(null)),
+      restore,
     });
     undoTimerRef.current = setTimeout(() => {
       setUndoState(null);
@@ -417,6 +436,30 @@ export function HebbDemoShell({ initialData }: HebbDemoShellProps) {
     if (!res.success) {
       showToast(`Sync failed: ${res.error || "Check connection"}`);
     }
+  };
+
+  const handleChangePlanTier = (nextTier: "free" | "plus") => {
+    if (nextTier === planTier) return;
+    setPlanTier(nextTier);
+    const patch: Parameters<typeof saveHebbWorkspacePatch>[0] = { plan_tier: nextTier };
+    if (nextTier === "free") {
+      if (!FREE_ARTWORK_IDS.has(artwork)) {
+        setArtwork("valley_path");
+        patch.artwork = "valley_path";
+      }
+      if (!FREE_HABIT_IDS.has(activeHabitId)) {
+        setActiveHabitId("pornography");
+        patch.active_habit_id = "pornography";
+      }
+    }
+    void persistWorkspace(patch);
+    showToast(nextTier === "plus" ? "Switched to Reroute Plus (Review)" : "Switched to Free (v1)");
+  };
+
+  const handleSetReviewsCompleted = (count: number) => {
+    const clamped = Math.max(0, Math.min(4, Math.round(count)));
+    setReviewsCompleted(clamped);
+    void persistWorkspace({ reviews_completed: clamped });
   };
 
   const handleSaveEntry = (entry: {
@@ -793,11 +836,13 @@ export function HebbDemoShell({ initialData }: HebbDemoShellProps) {
     setReviewsCompleted(0);
     setSelectedDayIso(null);
     setThemePref("system");
+    setPlanTier("free");
     setArtwork("valley_path");
     setActiveHabitId("pornography");
     try {
       localStorage.removeItem("hebb_theme_pref");
       localStorage.removeItem("hebb_theme");
+      localStorage.removeItem("hebb_plan_tier");
       localStorage.removeItem("hebb_artwork");
       localStorage.removeItem("hebb_active_habit");
     } catch {
@@ -902,7 +947,7 @@ export function HebbDemoShell({ initialData }: HebbDemoShellProps) {
                       {habits
                         .filter((h) => h.domain === domain)
                         .map((h) => {
-                          const locked = !FREE_HABIT_IDS.has(h.id);
+                          const locked = !isPlus && !FREE_HABIT_IDS.has(h.id);
                           return (
                             <button
                               key={h.id}
@@ -1136,6 +1181,8 @@ export function HebbDemoShell({ initialData }: HebbDemoShellProps) {
               onExportCsv={handleExportCsv}
               onClearDiaryNotesOnly={handleClearDiaryNotesOnly}
               onDeleteWorkspaceData={handleDeleteWorkspaceData}
+              onChangePlanTier={handleChangePlanTier}
+              onSetReviewsCompleted={handleSetReviewsCompleted}
             />
           )}
         </main>
@@ -1152,19 +1199,21 @@ export function HebbDemoShell({ initialData }: HebbDemoShellProps) {
               role="status"
             >
               <span className="truncate">{undoState.message}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  const fn = undoState.restore;
-                  setUndoState(null);
-                  if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-                  fn();
-                }}
-                className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 shrink-0"
-              >
-                <Undo2 className="w-3.5 h-3.5" />
-                Undo
-              </button>
+              {undoState.restore && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fn = undoState.restore;
+                    setUndoState(null);
+                    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+                    fn?.();
+                  }}
+                  className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 shrink-0"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  Undo
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1219,8 +1268,8 @@ export function HebbDemoShell({ initialData }: HebbDemoShellProps) {
             void persistWorkspace({ theme_pref: nextPref });
           }}
           onChangeArtwork={(nextArt) => {
-            if (!FREE_ARTWORK_IDS.has(nextArt)) {
-              showToast("Coastal Rail and Neural Horizon unlock in Hebb Plus.");
+            if (!isPlus && !FREE_ARTWORK_IDS.has(nextArt)) {
+              showToast("Coastal Rail and Neural Horizon unlock in Reroute Plus.");
               return;
             }
             setArtwork(nextArt);
