@@ -75,54 +75,37 @@ body {
    Hebb Matte Editorial Design System (Strictly Scoped — Zero Classic Impact)
    ===================================================================== */
 .hebb-light {
-  --hebb-outer-bg: #ebe6dc;
-  --hebb-canvas: #f4f1ea;
-  --hebb-surface-elevated: #faf8f4;
-  --hebb-surface-recessed: #eae5dc;
-  --hebb-border: #d8d3c8;
-  --hebb-ink: #1c211e;
-  --hebb-ink-secondary: #535c56;
-  --hebb-ink-tertiary: #78807a;
-  --hebb-green: #1e6b4b;
-  --hebb-amber: #9a5b13;
-  --hebb-red: #a6322a;
-  --hebb-red-plus: #7a1d24;
+  --hebb-outer-bg: #e7e1d4;
+  --hebb-canvas: #f5f0e6;
+  --hebb-surface-elevated: #fbf8f2;
+  --hebb-surface-recessed: #ede7da;
+  --hebb-border: #d9d2c4;
+  --hebb-ink: #1a1f1c;
+  --hebb-ink-secondary: #4f5852;
+  --hebb-ink-tertiary: #6e7770;
+  --hebb-green: #1f6849;
+  --hebb-amber: #9a5a12;
+  --hebb-red: #a3362e;
+  --hebb-red-plus: #7a2127;
   --hebb-slate: #33546d;
   --hebb-serif: "Iowan Old Style", "New York", "Palatino Linotype", Georgia, serif;
 }
 
 .hebb-dark {
-  --hebb-outer-bg: #0f1113;
-  --hebb-canvas: #141618;
-  --hebb-surface-elevated: #1c2023;
-  --hebb-surface-recessed: #23282d;
-  --hebb-border: #2f353b;
-  --hebb-ink: #ece9e2;
-  --hebb-ink-secondary: #9ca49f;
-  --hebb-ink-tertiary: #6e7771;
-  --hebb-green: #4eb889;
-  --hebb-amber: #e09a43;
-  --hebb-red: #e3645b;
-  --hebb-red-plus: #f28b82;
-  --hebb-slate: #7da6c4;
+  --hebb-outer-bg: #0b0e11;
+  --hebb-canvas: #12161a;
+  --hebb-surface-elevated: #191f25;
+  --hebb-surface-recessed: #20272f;
+  --hebb-border: #262f38;
+  --hebb-ink: #efece6;
+  --hebb-ink-secondary: #98a2a8;
+  --hebb-ink-tertiary: #768188;
+  --hebb-green: #54b88a;
+  --hebb-amber: #df9c48;
+  --hebb-red: #e06b62;
+  --hebb-red-plus: #ef8f87;
+  --hebb-slate: #86acc8;
   --hebb-serif: "Iowan Old Style", "New York", "Palatino Linotype", Georgia, serif;
-}
-
-@keyframes hebb-ring-pulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.75;
-  }
-  50% {
-    transform: scale(1.22);
-    opacity: 0.25;
-  }
-}
-
-.hebb-breathe-ring {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: hebb-ring-pulse 2.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

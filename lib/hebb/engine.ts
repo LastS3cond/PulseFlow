@@ -4,51 +4,10 @@ import type {
   HebbDayRecord,
   HebbSnapshot,
   JunctionState,
+  PortedIncident,
   ScenarioPreset,
+  TierContinuity,
 } from "./types";
-
-const MASK64 = 0xffffffffffffffffn;
-const FNV_OFFSET = 0xcbf29ce484222325n;
-const FNV_PRIME = 0x100000001b3n;
-const GOLDEN_GAMMA = 0x9e3779b97f4a7c15n;
-const MIX1 = 0xbf58476d1ce4e5b9n;
-const MIX2 = 0x94d049bb133111ebn;
-
-/**
- * Deterministic 64-bit SplitMix64 PRNG matching the Swift 6.4 & Kotlin 2.5
- * cross-platform golden-vector specification (zero floating-point drift).
- */
-export class SplitMix64 {
-  private state: bigint;
-
-  constructor(trackerId: string, dayIndex: number, epochIndex = 0) {
-    let hash = FNV_OFFSET;
-    for (let i = 0; i < trackerId.length; i++) {
-      hash ^= BigInt(trackerId.charCodeAt(i) & 0xff);
-      hash = (hash * FNV_PRIME) & MASK64;
-    }
-    const dayMix = (BigInt(dayIndex) * GOLDEN_GAMMA) & MASK64;
-    const epochMix = (BigInt(epochIndex) * MIX1) & MASK64;
-    this.state = (hash ^ dayMix ^ epochMix) & MASK64;
-  }
-
-  nextUInt64(): bigint {
-    this.state = (this.state + GOLDEN_GAMMA) & MASK64;
-    let z = this.state;
-    z = ((z ^ (z >> 30n)) * MIX1) & MASK64;
-    z = ((z ^ (z >> 27n)) * MIX2) & MASK64;
-    return (z ^ (z >> 31n)) & MASK64;
-  }
-
-  nextUnitFloat(): number {
-    // 24-bit deterministic uniform in [0, 1) strictly for SVG drawing
-    return Number((this.nextUInt64() >> 40n) & 0xffffffn) / 0x1000000;
-  }
-
-  nextRange(min: number, max: number): number {
-    return min + this.nextUnitFloat() * (max - min);
-  }
-}
 
 export const BAND_SEVERITY: Record<Band, number> = {
   clean: 0,
@@ -67,20 +26,63 @@ export function depthFromChosen(chosen: number): 0 | 1 | 2 | 3 | 4 | 5 {
 }
 
 /**
+ * Computes calm, plain-language days since each severity level (preserving
+ * Classic Trajectory's L1-L5 continuity visibility inside Insights).
+ */
+export function computeTierContinuity(days: HebbDayRecord[]): TierContinuity {
+  const countSince = (predicate: (d: HebbDayRecord) => boolean): number => {
+    let n = 0;
+    for (let i = days.length - 1; i >= 0; i--) {
+      if (predicate(days[i])) break;
+      n += 1;
+    }
+    return n;
+  };
+
+  const hasPorted = days.some(
+    (d) => d.portedIncidents && d.portedIncidents.length > 0
+  );
+
+  const tierNames: Record<number, string> = {
+    1: "L1 Drift",
+    2: "L2 Detour",
+    3: "L3 Direct",
+    4: "L4 Spiral",
+    5: "L5 Reset",
+  };
+
+  const portedLevels = hasPorted
+    ? [1, 2, 3, 4, 5].map((level) => ({
+        level,
+        label: tierNames[level],
+        daysClear: countSince(
+          (d) =>
+            d.portedIncidents?.some((inc) => inc.tierLevel >= level) ?? false
+        ),
+      }))
+    : undefined;
+
+  return {
+    driftDays: countSince((d) => BAND_SEVERITY[d.band] >= 1),
+    slipDays: countSince((d) => BAND_SEVERITY[d.band] >= 2),
+    escalatedDays: countSince((d) => BAND_SEVERITY[d.band] >= 3),
+    portedLevels,
+  };
+}
+
+/**
  * Fixed Leaky-Integrator Chronological Recurrence (0..10,000 integer bp).
  * Worst band on a given logical_day overrides same-day clean/surfed gains so
  * perpetual daily or 7-day failures NEVER falsely climb into upper stages.
  */
 export function computeHebbianSnapshot(
-  trackerId: string,
-  records: HebbDayRecord[],
-  epochIndex = 0
+  _trackerId: string,
+  records: HebbDayRecord[]
 ): HebbSnapshot {
   const sorted = [...records].sort((a, b) =>
     a.logicalDate.localeCompare(b.logicalDate)
   );
 
-  // Deduplicate by logicalDate keeping worst band (defended counts if red)
   const dailyMap = new Map<string, HebbDayRecord>();
   for (const r of sorted) {
     const prev = dailyMap.get(r.logicalDate);
@@ -102,6 +104,10 @@ export function computeHebbianSnapshot(
         defended,
         urgesSurfed: prev.urgesSurfed + r.urgesSurfed,
         triggers: Array.from(new Set([...prev.triggers, ...r.triggers])),
+        portedIncidents: [
+          ...(prev.portedIncidents || []),
+          ...(r.portedIncidents || []),
+        ],
       });
     }
   }
@@ -115,7 +121,12 @@ export function computeHebbianSnapshot(
   let defendedCount = 0;
   let surfedCount = 0;
   let cleanDaysTotal = 0;
-  const history: Array<{ date: string; chosen: number; habit: number; band: Band }> = [];
+  const history: Array<{
+    date: string;
+    chosen: number;
+    habit: number;
+    band: Band;
+  }> = [];
 
   for (const day of days) {
     surfedCount += day.urgesSurfed;
@@ -144,7 +155,6 @@ export function computeHebbianSnapshot(
     history.push({ date: day.logicalDate, chosen, habit, band: day.band });
   }
 
-  // Consecutive days without Red/Red+ (amber drift & defended red? Only clean/amber preserve clean run; slip resets streak display)
   let cleanStreakDays = 0;
   for (let i = days.length - 1; i >= 0; i--) {
     if (days[i].band === "clean" || days[i].band === "amber") {
@@ -165,11 +175,10 @@ export function computeHebbianSnapshot(
       : "calm";
 
   const depth = depthFromChosen(chosen);
-  const rng = new SplitMix64(trackerId, depth, epochIndex);
-  const seedHex = rng.nextUInt64().toString(16).padStart(16, "0");
   const percentDaysClean =
     days.length === 0 ? 100 : Math.round((cleanDaysTotal / days.length) * 100);
-  const shieldDeflects = surfedCount * 2 + defendedCount * 3 + Math.round(cleanDaysTotal * 0.6);
+  const shieldDeflects =
+    surfedCount * 2 + defendedCount * 3 + Math.round(cleanDaysTotal * 0.6);
 
   return {
     chosenPathWeight: chosen,
@@ -181,8 +190,8 @@ export function computeHebbianSnapshot(
     defendedCount,
     surfedCount,
     shieldDeflects,
-    seedHex,
     lastBand,
+    continuity: computeTierContinuity(days),
     history,
   };
 }
@@ -196,9 +205,26 @@ export function isoDateOffset(daysAgo: number, anchor = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+export function formatReadableDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  ];
+  return `${days[dt.getDay()]}, ${months[dt.getMonth()]} ${d}`;
+}
+
+export function weekdayLetter(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  return ["S", "M", "T", "W", "T", "F", "S"][dt.getDay()];
+}
+
 /**
- * Maps real Trajectory Supabase incidents onto Hebb bands so authenticated
- * users can inspect their actual logged history inside the new Editorial UI.
+ * Maps real Trajectory Supabase incidents onto Hebb bands while preserving every
+ * original L1-L5 timestamp, points value, and defense flag for DayDetailSheet.
  */
 export function mapTrajectoryIncidentsToHebb(
   incidents: DashboardIncident[],
@@ -219,12 +245,14 @@ export function mapTrajectoryIncidentsToHebb(
     byDate.set(inc.logical_date, arr);
   }
 
-  // Build chronological span capped to 180 days for crisp rendering
   const [ey, em, ed] = earliest.split("-").map(Number);
   const [ty, tm, td] = today.split("-").map(Number);
   const startMs = new Date(ey, em - 1, ed).getTime();
   const endMs = new Date(ty, tm - 1, td).getTime();
-  const totalDays = Math.min(180, Math.max(1, Math.round((endMs - startMs) / 86400000) + 1));
+  const totalDays = Math.min(
+    180,
+    Math.max(1, Math.round((endMs - startMs) / 86400000) + 1)
+  );
 
   const out: HebbDayRecord[] = [];
   for (let offset = totalDays - 1; offset >= 0; offset--) {
@@ -245,6 +273,15 @@ export function mapTrajectoryIncidentsToHebb(
     let worstTier = 0;
     let anyDefended = false;
     let hourLogged = 23;
+    const portedIncidents: PortedIncident[] = dayIncs.map((inc) => ({
+      id: inc.id,
+      tierLevel: inc.tier_level,
+      startTime: inc.start_time,
+      endTime: inc.end_time,
+      points: inc.points,
+      defended: inc.defense_occurred,
+    }));
+
     for (const inc of dayIncs) {
       if (inc.tier_level > worstTier) {
         worstTier = inc.tier_level;
@@ -252,8 +289,15 @@ export function mapTrajectoryIncidentsToHebb(
       }
       if (inc.defense_occurred) anyDefended = true;
     }
+
     const band: Band =
-      worstTier >= 4 ? "red_plus" : worstTier >= 2 ? "red" : worstTier === 1 ? "amber" : "clean";
+      worstTier >= 4
+        ? "red_plus"
+        : worstTier >= 2
+        ? "red"
+        : worstTier === 1
+        ? "amber"
+        : "clean";
 
     out.push({
       logicalDate: date,
@@ -263,6 +307,7 @@ export function mapTrajectoryIncidentsToHebb(
       triggers: hourLogged >= 22 || hourLogged < 6 ? ["Late night"] : ["Screen"],
       diaryBlurred: true,
       hourLogged,
+      portedIncidents,
     });
   }
   return out;
@@ -272,9 +317,7 @@ export function generateScenarioRecords(preset: ScenarioPreset): HebbDayRecord[]
   const out: HebbDayRecord[] = [];
   const today = new Date();
 
-  if (preset === "day0_fresh") {
-    return [];
-  }
+  if (preset === "day0_fresh") return [];
 
   if (preset === "day30_clean") {
     for (let i = 29; i >= 0; i--) {
@@ -307,7 +350,6 @@ export function generateScenarioRecords(preset: ScenarioPreset): HebbDayRecord[]
   }
 
   if (preset === "slip_after_60d") {
-    // 60 clean days (indices 72..13), 1 undefended Red slip (12), 12 recovery days (11..0)
     for (let i = 72; i >= 0; i--) {
       const isSlip = i === 12;
       out.push({
@@ -328,7 +370,6 @@ export function generateScenarioRecords(preset: ScenarioPreset): HebbDayRecord[]
   }
 
   if (preset === "fail_every_7d") {
-    // 182 days (26 weeks): 6 clean + 1 undefended Red forever -> plateaus at 3,147-4,073 (Stage 1-2)
     for (let idx = 1; idx <= 182; idx++) {
       const isSlip = idx % 7 === 0;
       out.push({
@@ -346,13 +387,12 @@ export function generateScenarioRecords(preset: ScenarioPreset): HebbDayRecord[]
   }
 
   if (preset === "fail_every_day") {
-    // 90 consecutive undefended Red slips (+1 surfed urge/day) -> stays dead flat at 1,500 (Stage 0)
     for (let i = 89; i >= 0; i--) {
       out.push({
         logicalDate: isoDateOffset(i, today),
         band: "red",
         defended: false,
-        urgesSurfed: 1,
+        urgesSurfed: 0,
         triggers: ["Stress", "Screen"],
         sleepHours: 5.5,
         hourLogged: 23,
@@ -362,17 +402,77 @@ export function generateScenarioRecords(preset: ScenarioPreset): HebbDayRecord[]
     return out;
   }
 
-  // Default: realistic_90d (80% clean, occasional amber drift, 2 defended slips, 2 full slips, 1 late-night cluster)
+  // Default: realistic_90d
   const specialDays: Record<number, Partial<HebbDayRecord>> = {
-    78: { band: "red", defended: false, triggers: ["Stress", "Late night"], sleepHours: 5.2, hourLogged: 23, diaryNote: "Deadline sprint ran past midnight. Phone was charging next to the pillow." },
-    71: { band: "amber", defended: true, triggers: ["Bored", "Screen"], sleepHours: 6.4, hourLogged: 22, diaryNote: "Aimless scrolling after dinner. Closed browser before escalating." },
-    63: { band: "red", defended: true, triggers: ["Lonely", "Tired"], sleepHours: 5.5, hourLogged: 0, diaryNote: "Quiet Friday night after long week. Used breath pause halfway through." },
-    54: { band: "amber", defended: false, triggers: ["Tired", "Screen"], sleepHours: 5.8, hourLogged: 23 },
-    44: { band: "red_plus", defended: false, triggers: ["Stress", "Late night", "Lonely"], sleepHours: 4.9, hourLogged: 1, diaryNote: "Major argument late evening. Reopened blocked apps on laptop instead of sleeping." },
-    36: { band: "amber", defended: true, triggers: ["Bored"], sleepHours: 6.9, hourLogged: 21 },
-    27: { band: "red", defended: true, triggers: ["Tired", "Screen"], sleepHours: 5.4, hourLogged: 23, diaryNote: "Short sleep caught up fast. Caught myself and walked to the kitchen for water." },
-    19: { band: "amber", defended: false, triggers: ["Social", "Screen"], sleepHours: 6.6, hourLogged: 22 },
-    11: { band: "amber", defended: true, triggers: ["Stress"], sleepHours: 5.9, hourLogged: 22, diaryNote: "High-pressure afternoon call; switched to offline mode for 20 minutes." },
+    78: {
+      band: "red",
+      defended: false,
+      triggers: ["Stress", "Late night"],
+      sleepHours: 5.2,
+      hourLogged: 23,
+      diaryNote: "Deadline sprint ran past midnight. Phone was charging next to the pillow.",
+    },
+    71: {
+      band: "amber",
+      defended: true,
+      triggers: ["Bored", "Screen"],
+      sleepHours: 6.4,
+      hourLogged: 22,
+      diaryNote: "Aimless scrolling after dinner. Closed browser before escalating.",
+    },
+    63: {
+      band: "red",
+      defended: true,
+      triggers: ["Lonely", "Tired"],
+      sleepHours: 5.5,
+      hourLogged: 0,
+      diaryNote: "Quiet Friday night after long week. Used breath pause halfway through.",
+    },
+    54: {
+      band: "amber",
+      defended: false,
+      triggers: ["Tired", "Screen"],
+      sleepHours: 5.8,
+      hourLogged: 23,
+    },
+    44: {
+      band: "red_plus",
+      defended: false,
+      triggers: ["Stress", "Late night", "Lonely"],
+      sleepHours: 4.9,
+      hourLogged: 1,
+      diaryNote: "Major argument late evening. Reopened blocked apps on laptop instead of sleeping.",
+    },
+    36: {
+      band: "amber",
+      defended: true,
+      triggers: ["Bored"],
+      sleepHours: 6.9,
+      hourLogged: 21,
+    },
+    27: {
+      band: "red",
+      defended: true,
+      triggers: ["Tired", "Screen"],
+      sleepHours: 5.4,
+      hourLogged: 23,
+      diaryNote: "Short sleep caught up fast. Caught myself and walked to the kitchen for water.",
+    },
+    19: {
+      band: "amber",
+      defended: false,
+      triggers: ["Social", "Screen"],
+      sleepHours: 6.6,
+      hourLogged: 22,
+    },
+    11: {
+      band: "amber",
+      defended: true,
+      triggers: ["Stress"],
+      sleepHours: 5.9,
+      hourLogged: 22,
+      diaryNote: "High-pressure afternoon call; switched to offline mode for 20 minutes.",
+    },
     5: { band: "clean", urgesSurfed: 2, triggers: ["Tired"], sleepHours: 5.8 },
     2: { band: "clean", urgesSurfed: 1, triggers: ["Bored"], sleepHours: 7.4 },
   };

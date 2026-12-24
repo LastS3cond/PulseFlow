@@ -2,14 +2,7 @@ export type HabitDomain = "behavioral" | "substance";
 
 export type Band = "clean" | "amber" | "red" | "red_plus";
 
-export type VisualPlate =
-  | "cajal_ink"
-  | "reclaimed_highway"
-  | "rail_switchyard"
-  | "mycelial_grove"
-  | "swiss_precision";
-
-export type PaperFinish = "limestone" | "vellum" | "sandstone" | "slate";
+export type ArtworkStyle = "valley_path" | "coastal_rail" | "neural_horizon";
 
 export type ThemeMode = "light" | "dark";
 
@@ -28,6 +21,15 @@ export type ScenarioPreset =
   | "fail_every_7d"
   | "fail_every_day";
 
+export interface PortedIncident {
+  id: string;
+  tierLevel: number; // 1..5 from classic Trajectory
+  startTime: string;
+  endTime: string;
+  points: number;
+  defended: boolean;
+}
+
 export interface HebbDayRecord {
   logicalDate: string; // YYYY-MM-DD
   band: Band;
@@ -39,6 +41,7 @@ export interface HebbDayRecord {
   diaryNote?: string;
   diaryBlurred: boolean;
   hourLogged?: number;
+  portedIncidents?: PortedIncident[];
 }
 
 export interface HabitTrack {
@@ -56,9 +59,16 @@ export interface HabitTrack {
   records: HebbDayRecord[];
 }
 
+export interface TierContinuity {
+  driftDays: number;
+  slipDays: number;
+  escalatedDays: number;
+  portedLevels?: Array<{ level: number; label: string; daysClear: number }>;
+}
+
 export interface HebbSnapshot {
-  chosenPathWeight: number; // 1500..10000 bp
-  habitGrooveWeight: number; // 1200..10000 bp
+  chosenPathWeight: number; // 1500..10000 bp (internal model)
+  habitGrooveWeight: number; // 1200..10000 bp (internal model)
   branchDepth: 0 | 1 | 2 | 3 | 4 | 5;
   junctionState: JunctionState;
   cleanStreakDays: number;
@@ -66,8 +76,8 @@ export interface HebbSnapshot {
   defendedCount: number;
   surfedCount: number;
   shieldDeflects: number;
-  seedHex: string;
   lastBand: Band;
+  continuity: TierContinuity;
   history: Array<{ date: string; chosen: number; habit: number; band: Band }>;
 }
 
@@ -92,6 +102,4 @@ export interface BrainRegion {
   studyId: string;
   studyCite: string;
   pathD: string;
-  labelX: number;
-  labelY: number;
 }

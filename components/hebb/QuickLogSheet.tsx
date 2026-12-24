@@ -72,12 +72,12 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:p-4"
-      style={{ backgroundColor: "rgba(10, 12, 13, 0.56)" }}
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-0 sm:p-4"
+      style={{ backgroundColor: "rgba(10, 14, 18, 0.56)" }}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[420px] rounded-t-3xl sm:rounded-2xl border p-4 pb-6 space-y-4"
+        className="w-full max-w-[412px] max-h-[88dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border p-5 pb-6 space-y-4"
         style={{
           backgroundColor: "var(--hebb-surface-elevated)",
           borderColor: "var(--hebb-border)",
@@ -86,19 +86,24 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Quick log entry"
+        aria-label="Log entry"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-base font-semibold tracking-tight">Log Entry</h2>
-            <p className="text-[11px] font-mono" style={{ color: "var(--hebb-ink-tertiary)" }}>
-              {habit.name} · 4s check-in
+            <h2
+              className="text-xl font-semibold tracking-tight"
+              style={{ fontFamily: "var(--hebb-serif)" }}
+            >
+              How did today go?
+            </h2>
+            <p className="text-xs mt-0.5" style={{ color: "var(--hebb-ink-secondary)" }}>
+              {habit.name} · takes 4 seconds
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full border"
+            className="w-10 h-10 rounded-full border flex items-center justify-center shrink-0"
             style={{
               borderColor: "var(--hebb-border)",
               color: "var(--hebb-ink-secondary)",
@@ -109,7 +114,7 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
           </button>
         </div>
 
-        {/* Accessible geometric band badges */}
+        {/* Accessible geometric band buttons */}
         <div className={`grid gap-2 ${habit.bandCount === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
           {availableBands.map(({ id, label, color, Icon }) => {
             const active = band === id;
@@ -133,21 +138,20 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
           })}
         </div>
 
-        {/* Defended toggle (only when slip/drift selected) */}
         {band !== "clean" && (
           <button
             type="button"
             onClick={() => setDefended((v) => !v)}
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border flex items-center justify-between text-xs font-medium"
+            className="w-full min-h-[46px] px-3.5 py-2 rounded-xl border flex items-center justify-between text-xs font-medium"
             style={{
               borderColor: defended ? "var(--hebb-green)" : "var(--hebb-border)",
               backgroundColor: defended ? "var(--hebb-surface-recessed)" : "transparent",
               color: defended ? "var(--hebb-green)" : "var(--hebb-ink)",
             }}
           >
-            <span>Defended (Stopped early)</span>
+            <span>Caught myself early (Defended)</span>
             <span
-              className="w-4 h-4 rounded border flex items-center justify-center text-[10px]"
+              className="w-5 h-5 rounded-md border flex items-center justify-center text-xs"
               style={{
                 borderColor: defended ? "var(--hebb-green)" : "var(--hebb-ink-tertiary)",
                 backgroundColor: defended ? "var(--hebb-green)" : "transparent",
@@ -159,7 +163,6 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
           </button>
         )}
 
-        {/* Substance unit stepper */}
         {habit.domain === "substance" && band !== "clean" && (
           <div
             className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border"
@@ -169,25 +172,25 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
             }}
           >
             <span className="text-xs font-medium" style={{ color: "var(--hebb-ink-secondary)" }}>
-              Units ({habit.unitLabel || "units"})
+              Amount ({habit.unitLabel || "units"})
             </span>
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setUnits((u) => Math.max(0, u - 1))}
-                className="w-8 h-8 rounded-full border flex items-center justify-center"
+                className="w-9 h-9 rounded-full border flex items-center justify-center"
                 style={{ borderColor: "var(--hebb-border)" }}
                 aria-label="Decrease units"
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
-              <span className="text-sm font-mono tabular-nums font-semibold w-6 text-center">
+              <span className="text-sm tabular-nums font-semibold w-6 text-center">
                 {units}
               </span>
               <button
                 type="button"
                 onClick={() => setUnits((u) => Math.min(30, u + 1))}
-                className="w-8 h-8 rounded-full border flex items-center justify-center"
+                className="w-9 h-9 rounded-full border flex items-center justify-center"
                 style={{ borderColor: "var(--hebb-border)" }}
                 aria-label="Increase units"
               >
@@ -197,11 +200,13 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
           </div>
         )}
 
-        {/* HALT+ Triggers */}
+        {/* HALT+ context tags */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider" style={{ color: "var(--hebb-ink-tertiary)" }}>
-            <span>Triggers (HALT+)</span>
-            <span>{triggers.length}/3</span>
+          <div className="flex items-center justify-between text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
+            <span>What was going on?</span>
+            <span className="tabular-nums" style={{ color: "var(--hebb-ink-tertiary)" }}>
+              {triggers.length}/3
+            </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {HALT_TRIGGERS.map((t) => {
@@ -211,7 +216,7 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
                   key={t}
                   type="button"
                   onClick={() => toggleTrigger(t)}
-                  className="px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors"
+                  className="min-h-[36px] px-3 py-1 rounded-full text-xs font-medium border transition-colors"
                   style={{
                     borderColor: selected ? "var(--hebb-slate)" : "var(--hebb-border)",
                     backgroundColor: selected ? "var(--hebb-slate)" : "transparent",
@@ -225,7 +230,7 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
           </div>
         </div>
 
-        {/* Collapsed Personal Diary (auto-blurred on save) */}
+        {/* Auto-blurred personal diary */}
         <div
           className="rounded-xl border overflow-hidden"
           style={{
@@ -236,14 +241,14 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
           <button
             type="button"
             onClick={() => setShowDiary((v) => !v)}
-            className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium"
+            className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between text-xs font-medium"
             style={{ color: "var(--hebb-ink-secondary)" }}
           >
             <span className="inline-flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5" />
-              Personal diary (auto-blurred)
+              Private note (kept blurred)
             </span>
-            <span className="font-mono text-[11px]">{showDiary ? "Hide" : "Add"}</span>
+            <span>{showDiary ? "Hide" : "Add"}</span>
           </button>
           {showDiary && (
             <div className="px-3.5 pb-3 space-y-1">
@@ -252,17 +257,17 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
                 rows={2}
                 value={diaryNote}
                 onChange={(e) => setDiaryNote(e.target.value)}
-                placeholder="What happened 15 min before? (Skip explicit details)"
-                className="w-full rounded-lg border p-2 text-xs resize-none focus:outline-none"
+                placeholder="What happened 15 min before? Skip explicit details."
+                className="w-full rounded-lg border p-2.5 text-xs resize-none focus:outline-none"
                 style={{
                   backgroundColor: "var(--hebb-surface-elevated)",
                   borderColor: "var(--hebb-border)",
                   color: "var(--hebb-ink)",
                 }}
               />
-              <div className="flex items-center justify-between text-[10px] font-mono" style={{ color: "var(--hebb-ink-tertiary)" }}>
-                <span>Stored blurred · 2-tap reveal gate</span>
-                <span>{diaryNote.length}/280</span>
+              <div className="flex items-center justify-between text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
+                <span>Protected behind 2-tap warning</span>
+                <span className="tabular-nums">{diaryNote.length}/280</span>
               </div>
             </div>
           )}
@@ -271,7 +276,7 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
         <button
           type="button"
           onClick={handleSave}
-          className="w-full min-h-[48px] rounded-xl font-semibold text-sm transition-opacity hover:opacity-90"
+          className="w-full min-h-[48px] rounded-full font-semibold text-sm transition-opacity hover:opacity-90"
           style={{
             backgroundColor: "var(--hebb-green)",
             color: "var(--hebb-surface-elevated)",
