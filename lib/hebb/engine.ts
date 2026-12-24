@@ -205,6 +205,18 @@ export function isoDateOffset(daysAgo: number, anchor = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+export function logicalDateOffset(
+  daysAgo: number,
+  wakeRolloverHour = 6,
+  now = new Date()
+): string {
+  const anchor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (now.getHours() < wakeRolloverHour) {
+    anchor.setDate(anchor.getDate() - 1);
+  }
+  return isoDateOffset(daysAgo, anchor);
+}
+
 export function formatReadableDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   const dt = new Date(y, (m || 1) - 1, d || 1);
@@ -232,7 +244,7 @@ export function mapTrajectoryIncidentsToHebb(
 ): HebbDayRecord[] {
   const today = todayStr || isoDateOffset(0);
   if (incidents.length === 0) {
-    return generateScenarioRecords("day0_fresh");
+    return [];
   }
 
   const byDate = new Map<string, DashboardIncident[]>();
@@ -250,7 +262,7 @@ export function mapTrajectoryIncidentsToHebb(
   const startMs = new Date(ey, em - 1, ed).getTime();
   const endMs = new Date(ty, tm - 1, td).getTime();
   const totalDays = Math.min(
-    180,
+    730,
     Math.max(1, Math.round((endMs - startMs) / 86400000) + 1)
   );
 
@@ -309,6 +321,68 @@ export function mapTrajectoryIncidentsToHebb(
       hourLogged,
       portedIncidents,
     });
+  }
+  return out;
+}
+
+/**
+ * Merges mapped Trajectory incidents with persisted hebb_day_logs into a contiguous
+ * daily series ending at todayIso. Persisted logs override the same logicalDate while
+ * preserving any portedIncidents from the archived Vault history.
+ */
+export function mergeHabitRecords(
+  baseFromIncidents: HebbDayRecord[],
+  persistedLogs: HebbDayRecord[],
+  todayIso: string
+): HebbDayRecord[] {
+  if (baseFromIncidents.length === 0 && persistedLogs.length === 0) {
+    return [];
+  }
+
+  const baseMap = new Map<string, HebbDayRecord>();
+  const logMap = new Map<string, HebbDayRecord>();
+  let earliest = todayIso;
+
+  for (const r of baseFromIncidents) {
+    baseMap.set(r.logicalDate, r);
+    if (r.logicalDate < earliest) earliest = r.logicalDate;
+  }
+  for (const r of persistedLogs) {
+    logMap.set(r.logicalDate, r);
+    if (r.logicalDate < earliest) earliest = r.logicalDate;
+  }
+
+  const [ey, em, ed] = earliest.split("-").map(Number);
+  const [ty, tm, td] = todayIso.split("-").map(Number);
+  const startMs = new Date(ey, em - 1, ed).getTime();
+  const endMs = new Date(ty, tm - 1, td).getTime();
+  const totalDays = Math.min(
+    730,
+    Math.max(1, Math.round((endMs - startMs) / 86400000) + 1)
+  );
+
+  const out: HebbDayRecord[] = [];
+  for (let offset = totalDays - 1; offset >= 0; offset--) {
+    const date = isoDateOffset(offset, new Date(ty, tm - 1, td));
+    const base = baseMap.get(date);
+    const saved = logMap.get(date);
+    if (saved) {
+      out.push({
+        ...saved,
+        portedIncidents: base?.portedIncidents ?? saved.portedIncidents,
+      });
+    } else if (base) {
+      out.push(base);
+    } else {
+      out.push({
+        logicalDate: date,
+        band: "clean",
+        defended: false,
+        urgesSurfed: 0,
+        triggers: [],
+        diaryBlurred: true,
+      });
+    }
   }
   return out;
 }

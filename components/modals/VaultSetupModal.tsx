@@ -8,14 +8,16 @@ import {
   AlertTriangle,
   Loader2,
   Lock,
+  X,
 } from "lucide-react";
 
 interface VaultSetupModalProps {
   isOpen: boolean;
   onSuccess: () => void;
+  onClose?: () => void;
 }
 
-export function VaultSetupModal({ isOpen, onSuccess }: VaultSetupModalProps) {
+export function VaultSetupModal({ isOpen, onSuccess, onClose }: VaultSetupModalProps) {
   const [password2, setPassword2] = useState<string>("");
   const [confirmPassword, setConfirmPassword] = useState<string>("");
   const [isInitializing, setIsInitializing] = useState<boolean>(false);
@@ -56,20 +58,35 @@ export function VaultSetupModal({ isOpen, onSuccess }: VaultSetupModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150"
+      onClick={() => onClose?.()}
+    >
       <div
         className="w-full max-w-md bg-surface border border-accent/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 border-b border-border bg-surface-subtle/50 flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-accent/15 border border-accent/30 text-accent flex items-center justify-center shrink-0">
-            <Lock className="w-4 h-4" />
+        <div className="p-4 border-b border-border bg-surface-subtle/50 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-accent/15 border border-accent/30 text-accent flex items-center justify-center shrink-0">
+              <Lock className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-main">Set Vault Password</h2>
+              <p className="text-xs text-muted">Used for coaching export decryption</p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-base font-bold text-main">Set Vault Password</h2>
-            <p className="text-xs text-muted">Used for coaching export decryption</p>
-          </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 rounded-lg text-muted hover:text-main hover:bg-surface-subtle transition-colors"
+              aria-label="Close vault setup"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* Body */}

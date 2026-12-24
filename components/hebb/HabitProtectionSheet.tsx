@@ -1,12 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { TOP_35_GAMBLING_DOMAINS } from "@/lib/hebb/data";
+import { FREE_MAX_CUSTOM_DOMAINS, TOP_35_GAMBLING_DOMAINS } from "@/lib/hebb/data";
 import type { HabitTrack } from "@/lib/hebb/types";
 import {
   ChevronDown,
   Clock,
-  Eye,
   Lock,
   Minus,
   Plus,
@@ -31,7 +30,7 @@ interface HabitProtectionSheetProps {
   config: HabitProtectionConfig;
   isPlus: boolean;
   onUpdateConfig: (next: HabitProtectionConfig, toastMsg?: string) => void;
-  onPreviewShield: () => void;
+  onPreviewShield?: () => void;
   onClose: () => void;
 }
 
@@ -77,7 +76,6 @@ export function HabitProtectionSheet({
   config,
   isPlus,
   onUpdateConfig,
-  onPreviewShield,
   onClose,
 }: HabitProtectionSheetProps) {
   const [showGamblingList, setShowGamblingList] = useState(false);
@@ -113,8 +111,8 @@ export function HabitProtectionSheet({
       .replace(/^https?:\/\//, "")
       .split("/")[0];
     if (!clean || !clean.includes(".")) return;
-    if (!isPlus && config.customDomains.length >= 10) {
-      onUpdateConfig(config, "Free plan includes 10 custom sites");
+    if (!isPlus && config.customDomains.length >= FREE_MAX_CUSTOM_DOMAINS) {
+      onUpdateConfig(config, `Free plan includes ${FREE_MAX_CUSTOM_DOMAINS} custom sites`);
       return;
     }
     if (!config.customDomains.includes(clean)) {
@@ -202,7 +200,7 @@ export function HabitProtectionSheet({
               <button
                 type="button"
                 onClick={() =>
-                  onUpdateConfig({ ...config, strictLockHours: null }, "Demo lock cleared")
+                  onUpdateConfig({ ...config, strictLockHours: null }, "Lock cleared")
                 }
                 className="underline underline-offset-2 font-semibold shrink-0"
               >
@@ -334,8 +332,12 @@ export function HabitProtectionSheet({
                         >
                           <option value={12}>12 hours</option>
                           <option value={24}>24 hours</option>
-                          <option value={48}>48 hours</option>
-                          <option value={168}>7 days</option>
+                          <option value={48} disabled={!isPlus}>
+                            {isPlus ? "48 hours" : "48 hours (Plus)"}
+                          </option>
+                          <option value={168} disabled={!isPlus}>
+                            {isPlus ? "7 days" : "7 days (Plus)"}
+                          </option>
                         </select>
                         <button
                           type="button"
@@ -378,7 +380,7 @@ export function HabitProtectionSheet({
                             setConfirmingLock(false);
                             onUpdateConfig(
                               { ...config, strictLockHours: lockHoursChoice },
-                              `${durationLabel(lockHoursChoice)} lock active (demo)`
+                              `${durationLabel(lockHoursChoice)} lock active`
                             );
                           }}
                           className="flex-1 min-h-[36px] rounded-lg font-semibold"
@@ -403,7 +405,7 @@ export function HabitProtectionSheet({
                 >
                   <span>Blocked sites</span>
                   <span className="tabular-nums">
-                    {config.customDomains.length} / {isPlus ? "∞" : "10 free"}
+                    {config.customDomains.length} / {isPlus ? "∞" : `${FREE_MAX_CUSTOM_DOMAINS} free`}
                   </span>
                 </div>
                 <div className="flex gap-2">
@@ -462,18 +464,16 @@ export function HabitProtectionSheet({
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onPreviewShield();
+              <div
+                className="rounded-lg border px-3 py-2.5 text-xs leading-relaxed"
+                style={{
+                  borderColor: "var(--hebb-border)",
+                  backgroundColor: "var(--hebb-surface-recessed)",
+                  color: "var(--hebb-ink-secondary)",
                 }}
-                className="w-full min-h-[40px] rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1.5"
-                style={{ borderColor: "var(--hebb-slate)", color: "var(--hebb-slate)" }}
               >
-                <Eye className="w-4 h-4" />
-                <span>Preview iOS Shield</span>
-              </button>
+                Native iOS Safari &amp; app blocking activates in the iOS v1 app (in development). Your list and lock preferences save now.
+              </div>
 
               <div
                 className="pt-2 border-t divide-y"

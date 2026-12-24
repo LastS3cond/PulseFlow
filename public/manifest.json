@@ -1,11 +1,11 @@
 {
-  "name": "Trajectory — Protocol Discipline Engine",
-  "short_name": "Trajectory",
-  "description": "Objective Deep Work Telemetry & Protocol Discipline Engine",
+  "name": "Hebb — Habit Recovery",
+  "short_name": "Hebb",
+  "description": "Calm, evidence-based habit recovery and pattern tracking",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090a0f",
-  "theme_color": "#090a0f",
+  "background_color": "#f5f0e6",
+  "theme_color": "#1f6849",
   "icons": [
     {
       "src": "/icon.svg",
