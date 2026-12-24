@@ -94,6 +94,7 @@ export interface ResearchStudy {
   topic: "Urges" | "Sleep" | "Habits" | "Ethics";
   finding: string;
   mapping: string;
+  dailyTakeaway?: string;
   habitIds?: string[];
 }
 

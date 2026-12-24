@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { formatReadableDate } from "@/lib/hebb/engine";
 import type { Band, HabitTrack, HebbDayRecord } from "@/lib/hebb/types";
+import { BAND_CUES } from "@/lib/hebb/ui";
 import { Eye, Lock, RotateCcw, X } from "lucide-react";
 
 interface DayDetailSheetProps {
@@ -12,13 +13,6 @@ interface DayDetailSheetProps {
   onUpdateDay: (updated: HebbDayRecord) => void;
   onClearDay: (logicalDate: string) => void;
 }
-
-const BAND_CUES: Record<Band, string> = {
-  clean: "No urges acted on",
-  amber: "Paused early",
-  red: "Acted on urge",
-  red_plus: "Extended relapse",
-};
 
 export function DayDetailSheet({
   record,
@@ -153,7 +147,7 @@ export function DayDetailSheet({
 
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
           {/* Vertical Radio List matching QuickLogSheet */}
-          <fieldset className="space-y-1.5">
+          <fieldset className="space-y-1.5 shrink-0">
             <legend
               className="text-xs font-medium mb-1.5"
               style={{ color: "var(--hebb-ink-secondary)" }}
@@ -161,7 +155,7 @@ export function DayDetailSheet({
               Day status
             </legend>
             <div
-              className="divide-y rounded-lg border overflow-hidden"
+              className="divide-y rounded-lg border overflow-hidden shrink-0"
               style={{ borderColor: "var(--hebb-border)" }}
             >
               {bands.map(({ id, label, color, cue }) => {
@@ -371,6 +365,9 @@ export function DayDetailSheet({
                     color: "var(--hebb-ink)",
                   }}
                 />
+                <p className="text-[11px] leading-snug" style={{ color: "var(--hebb-amber)" }}>
+                  Avoid graphic details, real names, or sensitive personal info.
+                </p>
                 <div className="flex justify-end gap-2 text-xs">
                   <button
                     type="button"

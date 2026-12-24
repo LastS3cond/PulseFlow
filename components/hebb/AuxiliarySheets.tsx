@@ -162,7 +162,7 @@ export function WeeklyReviewSheet({
               }}
             >
               <label className="block space-y-1">
-                <span style={{ color: "var(--hebb-ink-tertiary)" }}>If</span>
+                <span style={{ color: "var(--hebb-ink-tertiary)" }}>When</span>
                 <input
                   value={cue}
                   onChange={(e) => setCue(e.target.value)}
@@ -171,7 +171,7 @@ export function WeeklyReviewSheet({
                 />
               </label>
               <label className="block space-y-1 pt-1">
-                <span style={{ color: "var(--hebb-green)" }}>Then</span>
+                <span style={{ color: "var(--hebb-green)" }}>I&apos;ll</span>
                 <input
                   value={action}
                   onChange={(e) => setAction(e.target.value)}
@@ -461,13 +461,13 @@ export function OnboardingSheet({ open, onClose, onComplete }: OnboardingSheetPr
             >
               <div>
                 <div className="text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
-                  If
+                  When
                 </div>
                 <div className="font-medium mt-0.5">{meta.ifCue}</div>
               </div>
               <div className="border-t pt-2.5" style={{ borderColor: "var(--hebb-border)" }}>
                 <div className="text-xs" style={{ color: "var(--hebb-green)" }}>
-                  Then
+                  I&apos;ll
                 </div>
                 <div className="font-medium mt-0.5">{meta.thenAction}</div>
               </div>
@@ -492,7 +492,7 @@ export function OnboardingSheet({ open, onClose, onComplete }: OnboardingSheetPr
               Core stays free
             </h2>
             <p className="text-xs leading-relaxed" style={{ color: "var(--hebb-ink-secondary)" }}>
-              Plus adds unlimited sites, Encrypted DNS, and partner unlock. AI coaching is coming soon.
+              Plus adds unlimited blocked sites, custom scenes, Encrypted DNS, and partner unlock.
             </p>
             <div
               className="rounded-lg p-3 border text-center text-xs tabular-nums"
@@ -580,7 +580,7 @@ export function SafariShieldPreview({
             Take a quiet breath
           </h3>
           <p className="text-xs leading-relaxed" style={{ color: "var(--hebb-ink-secondary)" }}>
-            If {habit.ifCue.toLowerCase()}, then {habit.thenAction.toLowerCase()}.
+            When {habit.ifCue.toLowerCase()}, I&apos;ll {habit.thenAction.toLowerCase()}.
           </p>
         </div>
 

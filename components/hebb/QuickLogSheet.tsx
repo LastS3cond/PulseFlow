@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { HALT_TRIGGERS } from "@/lib/hebb/data";
 import type { Band, HabitTrack } from "@/lib/hebb/types";
+import { BAND_CUES } from "@/lib/hebb/ui";
 import { Lock, Minus, Plus, X } from "lucide-react";
 
 interface QuickLogSheetProps {
@@ -20,13 +21,6 @@ interface QuickLogSheetProps {
     dateOffset: 0 | 1;
   }) => void;
 }
-
-const BAND_CUES: Record<Band, string> = {
-  clean: "No urges acted on",
-  amber: "Paused early",
-  red: "Acted on urge",
-  red_plus: "Extended relapse",
-};
 
 export function QuickLogSheet({
   open,
@@ -203,7 +197,7 @@ export function QuickLogSheet({
 
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
           {/* Vertical Radio List (no truncated 2x2 pills!) */}
-          <fieldset className="space-y-1.5">
+          <fieldset className="space-y-1.5 shrink-0">
             <legend
               className="text-xs font-medium mb-1.5"
               style={{ color: "var(--hebb-ink-secondary)" }}
@@ -211,7 +205,7 @@ export function QuickLogSheet({
               Status for {dateOffset === 0 ? "today" : "yesterday"}
             </legend>
             <div
-              className="divide-y rounded-lg border overflow-hidden"
+              className="divide-y rounded-lg border overflow-hidden shrink-0"
               style={{ borderColor: "var(--hebb-border)" }}
             >
               {availableBands.map(({ id, label, color, cue }) => {
@@ -381,7 +375,7 @@ export function QuickLogSheet({
               <Lock className="w-3.5 h-3.5 shrink-0" />
               <span>Private note (kept blurred)</span>
             </summary>
-            <div className="px-3 pb-3 space-y-1">
+            <div className="px-3 pb-3 space-y-1.5">
               <textarea
                 maxLength={280}
                 rows={2}
@@ -395,11 +389,14 @@ export function QuickLogSheet({
                   color: "var(--hebb-ink)",
                 }}
               />
+              <p className="text-[11px] leading-snug" style={{ color: "var(--hebb-amber)" }}>
+                Avoid graphic details, real names, or sensitive personal info.
+              </p>
               <div
                 className="flex items-center justify-between text-[11px]"
                 style={{ color: "var(--hebb-ink-tertiary)" }}
               >
-                <span>Hidden behind 2-tap warning</span>
+                <span>Stored blurred · 2-tap warning to view</span>
                 <span className="tabular-nums">{diaryNote.length}/280</span>
               </div>
             </div>
