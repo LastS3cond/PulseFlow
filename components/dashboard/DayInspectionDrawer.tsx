@@ -37,6 +37,7 @@ interface DayInspectionDrawerProps {
   incidents: DashboardIncident[];
   onClose: () => void;
   onRefresh?: () => void;
+  readOnly?: boolean;
 }
 
 interface EditFormState {
@@ -52,6 +53,7 @@ export function DayInspectionDrawer({
   incidents,
   onClose,
   onRefresh,
+  readOnly = false,
 }: DayInspectionDrawerProps) {
   const [localIncidents, setLocalIncidents] = useState<DashboardIncident[]>(incidents);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -497,46 +499,48 @@ export function DayInspectionDrawer({
                       </div>
 
                       {/* Actions */}
-                      <div className="flex items-center gap-1 shrink-0">
-                        {confirmDeleteId === inc.id ? (
-                          <div className="flex items-center gap-1.5 bg-red-500/10 border border-red-500/30 px-2 py-0.5 rounded-lg animate-in fade-in">
-                            <span className="text-red-400 text-[11px] font-medium">
-                              Delete?
-                            </span>
-                            <button
-                              onClick={() => handleDelete(inc.id)}
-                              disabled={isDeleting}
-                              className="px-1.5 py-0.5 bg-red-500 hover:bg-red-600 text-white rounded text-[11px] font-bold transition-colors disabled:opacity-50"
-                            >
-                              {isDeleting ? "..." : "Yes"}
-                            </button>
-                            <button
-                              onClick={() => setConfirmDeleteId(null)}
-                              disabled={isDeleting}
-                              className="px-1.5 py-0.5 bg-surface border border-border text-muted hover:text-main rounded text-[11px] transition-colors"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <>
-                            <button
-                              onClick={() => startEditing(inc)}
-                              title="Edit incident"
-                              className="p-1 rounded-md text-muted hover:text-main hover:bg-surface border border-transparent hover:border-border transition-colors"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => setConfirmDeleteId(inc.id)}
-                              title="Delete incident"
-                              className="p-1 rounded-md text-muted hover:text-red-400 hover:bg-surface border border-transparent hover:border-border transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-                      </div>
+                      {!readOnly && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          {confirmDeleteId === inc.id ? (
+                            <div className="flex items-center gap-1.5 bg-red-500/10 border border-red-500/30 px-2 py-0.5 rounded-lg animate-in fade-in">
+                              <span className="text-red-400 text-[11px] font-medium">
+                                Delete?
+                              </span>
+                              <button
+                                onClick={() => handleDelete(inc.id)}
+                                disabled={isDeleting}
+                                className="px-1.5 py-0.5 bg-red-500 hover:bg-red-600 text-white rounded text-[11px] font-bold transition-colors disabled:opacity-50"
+                              >
+                                {isDeleting ? "..." : "Yes"}
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteId(null)}
+                                disabled={isDeleting}
+                                className="px-1.5 py-0.5 bg-surface border border-border text-muted hover:text-main rounded text-[11px] transition-colors"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => startEditing(inc)}
+                                title="Edit incident"
+                                className="p-1 rounded-md text-muted hover:text-main hover:bg-surface border border-transparent hover:border-border transition-colors"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteId(inc.id)}
+                                title="Delete incident"
+                                className="p-1 rounded-md text-muted hover:text-red-400 hover:bg-surface border border-transparent hover:border-border transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

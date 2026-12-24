@@ -92,20 +92,50 @@ body {
 }
 
 .hebb-dark {
-  --hebb-outer-bg: #0b0e11;
-  --hebb-canvas: #12161a;
-  --hebb-surface-elevated: #191f25;
-  --hebb-surface-recessed: #20272f;
-  --hebb-border: #262f38;
-  --hebb-ink: #efece6;
-  --hebb-ink-secondary: #98a2a8;
-  --hebb-ink-tertiary: #8c979e;
-  --hebb-green: #54b88a;
-  --hebb-amber: #df9c48;
-  --hebb-red: #e06b62;
-  --hebb-red-plus: #ef8f87;
-  --hebb-slate: #86acc8;
+  --hebb-outer-bg: #11100e;
+  --hebb-canvas: #181613;
+  --hebb-surface-elevated: #211f1b;
+  --hebb-surface-recessed: #292620;
+  --hebb-border: #35312a;
+  --hebb-ink: #f2ece1;
+  --hebb-ink-secondary: #b5aea0;
+  --hebb-ink-tertiary: #968f82;
+  --hebb-green: #62be91;
+  --hebb-amber: #e3a34c;
+  --hebb-red: #df6f62;
+  --hebb-red-plus: #eb8f85;
+  --hebb-slate: #8fb0c4;
   --hebb-serif: "Iowan Old Style", "New York", "Palatino Linotype", Georgia, serif;
+}
+
+.hebb-light ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.hebb-light ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.hebb-light ::-webkit-scrollbar-thumb {
+  background: rgba(91, 100, 93, 0.25);
+  border-radius: 999px;
+}
+.hebb-light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(91, 100, 93, 0.45);
+}
+
+.hebb-dark ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.hebb-dark ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.hebb-dark ::-webkit-scrollbar-thumb {
+  background: rgba(181, 174, 160, 0.22);
+  border-radius: 999px;
+}
+.hebb-dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(181, 174, 160, 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -11,7 +11,6 @@ import {
   Minus,
   Plus,
   ShieldCheck,
-  Unlock,
   X,
 } from "lucide-react";
 
@@ -36,6 +35,42 @@ interface HabitProtectionSheetProps {
   onClose: () => void;
 }
 
+function ToggleSwitch({
+  checked,
+  disabled,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  label: string;
+  onChange: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onChange}
+      className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-45 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
+      style={{
+        backgroundColor: checked ? "var(--hebb-green)" : "var(--hebb-surface-recessed)",
+        borderColor: checked ? "var(--hebb-green)" : "var(--hebb-border)",
+      }}
+    >
+      <span
+        className="inline-block h-4 w-4 rounded-full shadow-sm transition-transform"
+        style={{
+          backgroundColor: checked ? "var(--hebb-surface-elevated)" : "var(--hebb-ink-tertiary)",
+          transform: checked ? "translateX(22px)" : "translateX(3px)",
+        }}
+      />
+    </button>
+  );
+}
+
 export function HabitProtectionSheet({
   open,
   habit,
@@ -47,6 +82,7 @@ export function HabitProtectionSheet({
 }: HabitProtectionSheetProps) {
   const [showGamblingList, setShowGamblingList] = useState(false);
   const [newDomain, setNewDomain] = useState("");
+  const [lockHoursChoice, setLockHoursChoice] = useState<number>(24);
   const [confirmingLock, setConfirmingLock] = useState(false);
 
   if (!open) return null;
@@ -100,6 +136,9 @@ export function HabitProtectionSheet({
     );
   };
 
+  const durationLabel = (h: number) =>
+    h === 168 ? "7 days" : `${h} hours`;
+
   const replacementOptions = isAlcohol
     ? ["Sparkling water + lime", "Short evening walk", "Herbal tea ritual", "Call a friend"]
     : ["30s cold face rinse", "Brisk 3-minute stairs", "Sugar-free mint + water", "Box breathing"];
@@ -107,11 +146,11 @@ export function HabitProtectionSheet({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-0 sm:p-4"
-      style={{ backgroundColor: "rgba(10, 14, 18, 0.56)" }}
+      style={{ backgroundColor: "rgba(12, 11, 9, 0.62)" }}
       onClick={handleClose}
     >
       <div
-        className="w-full max-w-[412px] max-h-[84dvh] flex flex-col rounded-t-3xl sm:rounded-2xl border overflow-hidden"
+        className="w-full max-w-[412px] max-h-[84dvh] flex flex-col rounded-t-2xl sm:rounded-xl border overflow-hidden"
         style={{
           backgroundColor: "var(--hebb-surface-elevated)",
           borderColor: "var(--hebb-border)",
@@ -123,7 +162,7 @@ export function HabitProtectionSheet({
         aria-label={sheetTitle}
       >
         <div
-          className="flex items-center justify-between px-5 pt-4 pb-3 border-b shrink-0"
+          className="flex items-center justify-between px-5 py-3.5 border-b shrink-0"
           style={{ borderColor: "var(--hebb-border)" }}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -138,18 +177,18 @@ export function HabitProtectionSheet({
           <button
             type="button"
             onClick={handleClose}
-            className="w-9 h-9 rounded-full border flex items-center justify-center shrink-0"
-            style={{ borderColor: "var(--hebb-border)", color: "var(--hebb-ink-secondary)" }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-black/5 shrink-0"
+            style={{ color: "var(--hebb-ink-secondary)" }}
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 pb-7 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 pb-6 space-y-5">
           {locked && (
             <div
-              className="p-3 rounded-xl border flex items-center justify-between text-xs"
+              className="p-3 rounded-lg border flex items-center justify-between text-xs gap-2"
               style={{
                 borderColor: "var(--hebb-amber)",
                 backgroundColor: "var(--hebb-surface-recessed)",
@@ -157,22 +196,22 @@ export function HabitProtectionSheet({
               }}
             >
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <Lock className="w-3.5 h-3.5" />
-                Locked for {config.strictLockHours}h (settings protected)
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                Locked for {durationLabel(config.strictLockHours || 24)}
               </span>
               <button
                 type="button"
                 onClick={() =>
                   onUpdateConfig({ ...config, strictLockHours: null }, "Demo lock cleared")
                 }
-                className="underline underline-offset-2 font-semibold"
+                className="underline underline-offset-2 font-semibold shrink-0"
               >
                 Unlock
               </button>
             </div>
           )}
 
-          {/* ============ BEHAVIORAL: PORNOGRAPHY OR GAMBLING (STRICTLY SCOPED!) ============ */}
+          {/* ============ BEHAVIORAL: PORNOGRAPHY OR GAMBLING ============ */}
           {isBehavioral && (
             <>
               <div
@@ -182,29 +221,19 @@ export function HabitProtectionSheet({
                 {isPorn && (
                   <div className="py-3.5 flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-sm font-medium">Automatic adult filter</div>
+                      <div className="text-sm font-medium">Adult content filter</div>
                       <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                        Free · Apple Screen Time content filtering
+                        Free · Apple Screen Time
                       </div>
                     </div>
-                    <button
-                      type="button"
+                    <ToggleSwitch
+                      checked={config.adultFilterOn}
                       disabled={locked}
-                      onClick={() =>
+                      label="Adult content filter"
+                      onChange={() =>
                         onUpdateConfig({ ...config, adultFilterOn: !config.adultFilterOn })
                       }
-                      className="min-h-[36px] px-3.5 rounded-full text-xs font-medium border disabled:opacity-45"
-                      style={{
-                        borderColor: config.adultFilterOn
-                          ? "var(--hebb-green)"
-                          : "var(--hebb-border)",
-                        color: config.adultFilterOn
-                          ? "var(--hebb-green)"
-                          : "var(--hebb-ink-secondary)",
-                      }}
-                    >
-                      {config.adultFilterOn ? "On" : "Off"}
-                    </button>
+                    />
                   </div>
                 )}
 
@@ -219,7 +248,7 @@ export function HabitProtectionSheet({
                           className="inline-flex items-center gap-1 text-xs underline underline-offset-2"
                           style={{ color: "var(--hebb-slate)" }}
                         >
-                          <span>{showGamblingList ? "Hide list" : "View all 35 domains"}</span>
+                          <span>{showGamblingList ? "Hide domains" : "View 35 domains"}</span>
                           <ChevronDown
                             className={`w-3.5 h-3.5 transition-transform ${
                               showGamblingList ? "rotate-180" : ""
@@ -227,32 +256,23 @@ export function HabitProtectionSheet({
                           />
                         </button>
                       </div>
-                      <button
-                        type="button"
+                      <ToggleSwitch
+                        checked={config.gamblingPackOn}
                         disabled={locked}
-                        onClick={() =>
+                        label="Top 35 gambling sites"
+                        onChange={() =>
                           onUpdateConfig({ ...config, gamblingPackOn: !config.gamblingPackOn })
                         }
-                        className="min-h-[36px] px-3.5 rounded-full text-xs font-medium border disabled:opacity-45"
-                        style={{
-                          borderColor: config.gamblingPackOn
-                            ? "var(--hebb-green)"
-                            : "var(--hebb-border)",
-                          color: config.gamblingPackOn
-                            ? "var(--hebb-green)"
-                            : "var(--hebb-ink-secondary)",
-                        }}
-                      >
-                        {config.gamblingPackOn ? "On" : "Off"}
-                      </button>
+                      />
                     </div>
                     {showGamblingList && (
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {TOP_35_GAMBLING_DOMAINS.map((d) => (
                           <span
                             key={d}
-                            className="px-2.5 py-1 rounded-full text-xs"
+                            className="px-2 py-0.5 rounded-md border text-[11px]"
                             style={{
+                              borderColor: "var(--hebb-border)",
                               backgroundColor: "var(--hebb-surface-recessed)",
                               color: "var(--hebb-ink-secondary)",
                             }}
@@ -271,34 +291,23 @@ export function HabitProtectionSheet({
                 >
                   <div>
                     <div className="text-sm font-medium">
-                      {isGambling ? "Game-day & night lockout" : "Bedtime lockout"}
+                      {isGambling ? "Game-day lockout" : "Bedtime lockout"}
                     </div>
                     <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                      {isGambling
-                        ? "11:00 PM – 6:00 AM nightly + weekend evenings"
-                        : "11:00 PM – 6:00 AM nightly"}
+                      {isGambling ? "11 PM – 6 AM + weekends" : "11 PM – 6 AM nightly"}
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <ToggleSwitch
+                    checked={config.bedtimeLockOn}
                     disabled={locked}
-                    onClick={() =>
+                    label={isGambling ? "Game-day lockout" : "Bedtime lockout"}
+                    onChange={() =>
                       onUpdateConfig({ ...config, bedtimeLockOn: !config.bedtimeLockOn })
                     }
-                    className="min-h-[36px] px-3.5 rounded-full text-xs font-medium border disabled:opacity-45"
-                    style={{
-                      borderColor: config.bedtimeLockOn
-                        ? "var(--hebb-green)"
-                        : "var(--hebb-border)",
-                      color: config.bedtimeLockOn
-                        ? "var(--hebb-green)"
-                        : "var(--hebb-ink-secondary)",
-                    }}
-                  >
-                    {config.bedtimeLockOn ? "Armed" : "Off"}
-                  </button>
+                  />
                 </div>
 
+                {/* Strict Lock with Duration Select */}
                 <div
                   className="py-3.5 space-y-2.5"
                   style={{ borderColor: "var(--hebb-border)" }}
@@ -307,45 +316,58 @@ export function HabitProtectionSheet({
                     <div>
                       <div className="text-sm font-medium">Strict lock-in</div>
                       <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                        Prevents turning filters off early
+                        Blocks turning filters off early
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (locked) {
-                          setConfirmingLock(false);
-                          onUpdateConfig({ ...config, strictLockHours: null }, "Lock turned off");
-                        } else {
-                          setConfirmingLock(true);
-                        }
-                      }}
-                      className="min-h-[36px] px-3.5 rounded-full text-xs font-medium border inline-flex items-center gap-1.5"
-                      style={{
-                        borderColor: locked ? "var(--hebb-amber)" : "var(--hebb-border)",
-                        color: locked ? "var(--hebb-amber)" : "var(--hebb-ink)",
-                      }}
-                    >
-                      {locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-                      <span>{locked ? "Locked 24h" : "Lock 24h"}</span>
-                    </button>
+                    {!locked && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <select
+                          aria-label="Lock duration"
+                          value={lockHoursChoice}
+                          onChange={(e) => setLockHoursChoice(Number(e.target.value))}
+                          className="min-h-[34px] rounded-lg border px-2 text-xs focus:outline-none"
+                          style={{
+                            borderColor: "var(--hebb-border)",
+                            backgroundColor: "var(--hebb-surface-recessed)",
+                            color: "var(--hebb-ink)",
+                          }}
+                        >
+                          <option value={12}>12 hours</option>
+                          <option value={24}>24 hours</option>
+                          <option value={48}>48 hours</option>
+                          <option value={168}>7 days</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingLock(true)}
+                          className="min-h-[34px] px-3 rounded-lg border text-xs font-semibold"
+                          style={{
+                            borderColor: "var(--hebb-amber)",
+                            color: "var(--hebb-amber)",
+                          }}
+                        >
+                          Lock
+                        </button>
+                      </div>
+                    )}
                   </div>
+
                   {confirmingLock && !locked && (
                     <div
-                      className="rounded-xl border p-3 space-y-2 text-xs"
+                      className="rounded-lg border p-3 space-y-2 text-xs"
                       style={{
                         borderColor: "var(--hebb-amber)",
                         backgroundColor: "var(--hebb-surface-recessed)",
                       }}
                     >
-                      <p className="leading-relaxed" style={{ color: "var(--hebb-ink)" }}>
-                        For the next 24 hours you won&apos;t be able to turn filters off or remove blocked sites.
+                      <p className="leading-snug" style={{ color: "var(--hebb-ink)" }}>
+                        Lock filters for <strong>{durationLabel(lockHoursChoice)}</strong>? Changes stay disabled until then.
                       </p>
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => setConfirmingLock(false)}
-                          className="flex-1 min-h-[38px] rounded-full border font-medium"
+                          className="flex-1 min-h-[36px] rounded-lg border font-medium"
                           style={{ borderColor: "var(--hebb-border)", color: "var(--hebb-ink)" }}
                         >
                           Cancel
@@ -354,15 +376,18 @@ export function HabitProtectionSheet({
                           type="button"
                           onClick={() => {
                             setConfirmingLock(false);
-                            onUpdateConfig({ ...config, strictLockHours: 24 }, "24h lock active (demo)");
+                            onUpdateConfig(
+                              { ...config, strictLockHours: lockHoursChoice },
+                              `${durationLabel(lockHoursChoice)} lock active (demo)`
+                            );
                           }}
-                          className="flex-1 min-h-[38px] rounded-full font-semibold"
+                          className="flex-1 min-h-[36px] rounded-lg font-semibold"
                           style={{
                             backgroundColor: "var(--hebb-amber)",
                             color: "var(--hebb-surface-elevated)",
                           }}
                         >
-                          Confirm 24h lock
+                          Confirm lock
                         </button>
                       </div>
                     </div>
@@ -370,13 +395,13 @@ export function HabitProtectionSheet({
                 </div>
               </div>
 
-              {/* Isolated per-habit custom domains */}
-              <div className="space-y-2.5">
+              {/* Custom domains */}
+              <div className="space-y-2">
                 <div
                   className="flex items-center justify-between text-xs"
                   style={{ color: "var(--hebb-ink-secondary)" }}
                 >
-                  <span>{habit.name} blocked sites</span>
+                  <span>Blocked sites</span>
                   <span className="tabular-nums">
                     {config.customDomains.length} / {isPlus ? "∞" : "10 free"}
                   </span>
@@ -388,8 +413,8 @@ export function HabitProtectionSheet({
                     onKeyDown={(e) => {
                       if (e.key === "Enter") addDomain();
                     }}
-                    placeholder={isGambling ? "add-sportsbook.com" : "add-site.com"}
-                    className="flex-1 min-h-[42px] px-3.5 rounded-full border text-xs focus:outline-none"
+                    placeholder={isGambling ? "sportsbook.com" : "example.com"}
+                    className="flex-1 min-h-[38px] px-3 rounded-lg border text-xs focus:outline-none focus:ring-1 focus:ring-emerald-600/50"
                     style={{
                       borderColor: "var(--hebb-border)",
                       backgroundColor: "var(--hebb-surface-recessed)",
@@ -399,7 +424,7 @@ export function HabitProtectionSheet({
                   <button
                     type="button"
                     onClick={addDomain}
-                    className="min-h-[42px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1"
+                    className="min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
                     style={{
                       backgroundColor: "var(--hebb-ink)",
                       color: "var(--hebb-surface-elevated)",
@@ -409,27 +434,32 @@ export function HabitProtectionSheet({
                     Add
                   </button>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {config.customDomains.map((d) => (
-                    <span
-                      key={d}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs"
-                      style={{ backgroundColor: "var(--hebb-surface-recessed)" }}
-                    >
-                      {d}
-                      {!locked && (
-                        <button
-                          type="button"
-                          onClick={() => removeDomain(d)}
-                          className="opacity-70 hover:opacity-100"
-                          aria-label={`Remove ${d}`}
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                </div>
+                {config.customDomains.length > 0 && (
+                  <div
+                    className="divide-y rounded-lg border overflow-hidden"
+                    style={{ borderColor: "var(--hebb-border)" }}
+                  >
+                    {config.customDomains.map((d) => (
+                      <div
+                        key={d}
+                        className="px-3 py-2 flex items-center justify-between text-xs"
+                        style={{ borderColor: "var(--hebb-border)" }}
+                      >
+                        <span className="truncate font-mono text-[11px]">{d}</span>
+                        {!locked && (
+                          <button
+                            type="button"
+                            onClick={() => removeDomain(d)}
+                            className="p-1 rounded hover:bg-black/5 opacity-70 hover:opacity-100"
+                            aria-label={`Remove ${d}`}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <button
@@ -438,22 +468,22 @@ export function HabitProtectionSheet({
                   onClose();
                   onPreviewShield();
                 }}
-                className="w-full min-h-[44px] rounded-full border text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                className="w-full min-h-[40px] rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1.5"
                 style={{ borderColor: "var(--hebb-slate)", color: "var(--hebb-slate)" }}
               >
                 <Eye className="w-4 h-4" />
-                <span>Preview iOS Shield overlay</span>
+                <span>Preview iOS Shield</span>
               </button>
 
               <div
-                className="pt-3 border-t divide-y"
+                className="pt-2 border-t divide-y"
                 style={{ borderColor: "var(--hebb-border)" }}
               >
                 <div className="py-2.5 flex items-center justify-between text-xs">
                   <div>
                     <div className="text-sm font-medium">Encrypted DNS</div>
                     <div style={{ color: "var(--hebb-ink-secondary)" }}>
-                      Blocks across private browsers &amp; desktop
+                      Incognito &amp; desktop filtering
                     </div>
                   </div>
                   <span style={{ color: isPlus ? "var(--hebb-green)" : "var(--hebb-ink-tertiary)" }}>
@@ -467,7 +497,7 @@ export function HabitProtectionSheet({
                   <div>
                     <div className="text-sm font-medium">Partner unlock</div>
                     <div style={{ color: "var(--hebb-ink-secondary)" }}>
-                      Trusted email confirm · 48h safety release
+                      48h safety cooldown included
                     </div>
                   </div>
                   <span style={{ color: isPlus ? "var(--hebb-green)" : "var(--hebb-ink-tertiary)" }}>
@@ -478,7 +508,7 @@ export function HabitProtectionSheet({
             </>
           )}
 
-          {/* ============ SUBSTANCE: ALCOHOL OR NICOTINE SAFEGUARDS (NO WEB BLOCKER!) ============ */}
+          {/* ============ SUBSTANCE: ALCOHOL OR NICOTINE ============ */}
           {!isBehavioral && (
             <div className="space-y-4">
               <div
@@ -491,10 +521,10 @@ export function HabitProtectionSheet({
                       {isAlcohol ? "Daily drink limit" : "Daily taper limit"}
                     </div>
                     <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                      Alerts softly before crossing your target
+                      Soft alert before limit
                     </div>
                   </div>
-                  <div className="inline-flex items-center gap-2 tabular-nums">
+                  <div className="inline-flex items-center gap-1.5 tabular-nums">
                     <button
                       type="button"
                       disabled={locked || config.dailyUnitCap <= 1}
@@ -504,13 +534,13 @@ export function HabitProtectionSheet({
                           dailyUnitCap: Math.max(1, config.dailyUnitCap - 1),
                         })
                       }
-                      className="w-8 h-8 rounded-full border flex items-center justify-center disabled:opacity-40"
+                      className="w-8 h-8 rounded-lg border flex items-center justify-center disabled:opacity-40"
                       style={{ borderColor: "var(--hebb-border)" }}
                       aria-label="Decrease limit"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="text-xs font-semibold min-w-[60px] text-center">
+                    <span className="text-xs font-semibold min-w-[58px] text-center">
                       {config.dailyUnitCap} {habit.unitLabel || "units"}
                     </span>
                     <button
@@ -522,7 +552,7 @@ export function HabitProtectionSheet({
                           dailyUnitCap: Math.min(isAlcohol ? 6 : 12, config.dailyUnitCap + 1),
                         })
                       }
-                      className="w-8 h-8 rounded-full border flex items-center justify-center disabled:opacity-40"
+                      className="w-8 h-8 rounded-lg border flex items-center justify-center disabled:opacity-40"
                       style={{ borderColor: "var(--hebb-border)" }}
                       aria-label="Increase limit"
                     >
@@ -538,35 +568,23 @@ export function HabitProtectionSheet({
                   <div>
                     <div className="text-sm font-medium inline-flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5" style={{ color: "var(--hebb-slate)" }} />
-                      {isAlcohol ? "Evening pause reminder" : "Morning delay window"}
+                      {isAlcohol ? "Evening pause" : "Morning delay"}
                     </div>
                     <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                      {isAlcohol
-                        ? "Quiet check-in at 6:00 PM"
-                        : "Hold first pouch +60 min after wake"}
+                      {isAlcohol ? "Check-in at 6:00 PM" : "First pouch +60m after wake"}
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <ToggleSwitch
+                    checked={config.delayOrReminderOn}
                     disabled={locked}
-                    onClick={() =>
+                    label={isAlcohol ? "Evening pause" : "Morning delay"}
+                    onChange={() =>
                       onUpdateConfig({
                         ...config,
                         delayOrReminderOn: !config.delayOrReminderOn,
                       })
                     }
-                    className="min-h-[36px] px-3.5 rounded-full text-xs font-medium border disabled:opacity-45"
-                    style={{
-                      borderColor: config.delayOrReminderOn
-                        ? "var(--hebb-green)"
-                        : "var(--hebb-border)",
-                      color: config.delayOrReminderOn
-                        ? "var(--hebb-green)"
-                        : "var(--hebb-ink-secondary)",
-                    }}
-                  >
-                    {config.delayOrReminderOn ? "On" : "Off"}
-                  </button>
+                  />
                 </div>
 
                 <div
@@ -575,48 +593,60 @@ export function HabitProtectionSheet({
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-sm font-medium">
-                        {isAlcohol ? "Alcohol-free commitment" : "Nicotine-free commitment"}
-                      </div>
+                      <div className="text-sm font-medium">Zero-target lock</div>
                       <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                        Locks target to 0 for the next 24 hours
+                        Sets daily limit to 0
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (locked) {
-                          setConfirmingLock(false);
-                          onUpdateConfig({ ...config, strictLockHours: null }, "Commitment cleared");
-                        } else {
-                          setConfirmingLock(true);
-                        }
-                      }}
-                      className="min-h-[36px] px-3.5 rounded-full text-xs font-medium border"
-                      style={{
-                        borderColor: locked ? "var(--hebb-amber)" : "var(--hebb-border)",
-                        color: locked ? "var(--hebb-amber)" : "var(--hebb-ink)",
-                      }}
-                    >
-                      {locked ? "Locked 24h" : "Commit 24h"}
-                    </button>
+                    {!locked && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <select
+                          aria-label="Commitment duration"
+                          value={lockHoursChoice}
+                          onChange={(e) => setLockHoursChoice(Number(e.target.value))}
+                          className="min-h-[34px] rounded-lg border px-2 text-xs focus:outline-none"
+                          style={{
+                            borderColor: "var(--hebb-border)",
+                            backgroundColor: "var(--hebb-surface-recessed)",
+                            color: "var(--hebb-ink)",
+                          }}
+                        >
+                          <option value={12}>12 hours</option>
+                          <option value={24}>24 hours</option>
+                          <option value={48}>48 hours</option>
+                          <option value={168}>7 days</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingLock(true)}
+                          className="min-h-[34px] px-3 rounded-lg border text-xs font-semibold"
+                          style={{
+                            borderColor: "var(--hebb-amber)",
+                            color: "var(--hebb-amber)",
+                          }}
+                        >
+                          Lock
+                        </button>
+                      </div>
+                    )}
                   </div>
                   {confirmingLock && !locked && (
                     <div
-                      className="rounded-xl border p-3 space-y-2 text-xs"
+                      className="rounded-lg border p-3 space-y-2 text-xs"
                       style={{
                         borderColor: "var(--hebb-amber)",
                         backgroundColor: "var(--hebb-surface-recessed)",
                       }}
                     >
-                      <p className="leading-relaxed" style={{ color: "var(--hebb-ink)" }}>
-                        Lock your daily target to 0 for the next 24 hours?
+                      <p className="leading-snug" style={{ color: "var(--hebb-ink)" }}>
+                        Commit to 0 target for{" "}
+                        <strong>{durationLabel(lockHoursChoice)}</strong>?
                       </p>
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => setConfirmingLock(false)}
-                          className="flex-1 min-h-[38px] rounded-full border font-medium"
+                          className="flex-1 min-h-[36px] rounded-lg border font-medium"
                           style={{ borderColor: "var(--hebb-border)", color: "var(--hebb-ink)" }}
                         >
                           Cancel
@@ -625,15 +655,18 @@ export function HabitProtectionSheet({
                           type="button"
                           onClick={() => {
                             setConfirmingLock(false);
-                            onUpdateConfig({ ...config, strictLockHours: 24 }, "24h commitment active");
+                            onUpdateConfig(
+                              { ...config, strictLockHours: lockHoursChoice },
+                              `${durationLabel(lockHoursChoice)} commitment active`
+                            );
                           }}
-                          className="flex-1 min-h-[38px] rounded-full font-semibold"
+                          className="flex-1 min-h-[36px] rounded-lg font-semibold"
                           style={{
                             backgroundColor: "var(--hebb-amber)",
                             color: "var(--hebb-surface-elevated)",
                           }}
                         >
-                          Confirm 24h lock
+                          Confirm lock
                         </button>
                       </div>
                     </div>
@@ -643,7 +676,7 @@ export function HabitProtectionSheet({
 
               <label className="block space-y-1.5">
                 <span className="text-xs font-medium" style={{ color: "var(--hebb-ink-secondary)" }}>
-                  Default replacement routine
+                  Replacement routine
                 </span>
                 <select
                   value={config.replacementCue}
@@ -653,7 +686,7 @@ export function HabitProtectionSheet({
                       "Replacement updated"
                     )
                   }
-                  className="w-full min-h-[42px] px-3 rounded-xl border text-xs focus:outline-none"
+                  className="w-full min-h-[40px] px-3 rounded-lg border text-xs focus:outline-none"
                   style={{
                     borderColor: "var(--hebb-border)",
                     backgroundColor: "var(--hebb-surface-recessed)",
@@ -668,8 +701,8 @@ export function HabitProtectionSheet({
                 </select>
               </label>
 
-              <p className="text-xs leading-relaxed" style={{ color: "var(--hebb-ink-tertiary)" }}>
-                Website blocking stays off for physical substances so every safeguard matches real-world cues.
+              <p className="text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
+                Web blocking stays off for substances.
               </p>
             </div>
           )}
