@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { HALT_TRIGGERS } from "@/lib/hebb/data";
 import type { Band, HabitTrack } from "@/lib/hebb/types";
 import { Circle, Diamond, Lock, Minus, Octagon, Plus, Triangle, X } from "lucide-react";
@@ -25,8 +25,18 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
   const [units, setUnits] = useState(habit.domain === "substance" ? 1 : 0);
   const [showDiary, setShowDiary] = useState(false);
   const [diaryNote, setDiaryNote] = useState("");
+  const [confirmingSlip, setConfirmingSlip] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setBand("amber");
+    setUnits(habit.domain === "substance" ? 1 : 0);
+    setConfirmingSlip(false);
+  }, [habit.id, habit.domain, open]);
 
   if (!open) return null;
+
+  const isHighImpact = band === "red" || band === "red_plus";
 
   const availableBands: Array<{
     id: Band;
@@ -55,7 +65,7 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
     );
   };
 
-  const handleSave = () => {
+  const commitSave = () => {
     onSave({
       band,
       defended: band === "clean" ? false : defended,
@@ -67,6 +77,20 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
     setShowDiary(false);
     setTriggers([]);
     setDefended(false);
+    setConfirmingSlip(false);
+    onClose();
+  };
+
+  const handleSave = () => {
+    if (isHighImpact && !confirmingSlip) {
+      setConfirmingSlip(true);
+      return;
+    }
+    commitSave();
+  };
+
+  const handleClose = () => {
+    setConfirmingSlip(false);
     onClose();
   };
 
@@ -74,7 +98,7 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-0 sm:p-4"
       style={{ backgroundColor: "rgba(10, 14, 18, 0.56)" }}
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         className="w-full max-w-[412px] max-h-[88dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border p-5 pb-6 space-y-4"
@@ -102,7 +126,7 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="w-10 h-10 rounded-full border flex items-center justify-center shrink-0"
             style={{
               borderColor: "var(--hebb-border)",
@@ -115,15 +139,21 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
         </div>
 
         {/* Accessible geometric band buttons */}
-        <div className={`grid gap-2 ${habit.bandCount === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
-          {availableBands.map(({ id, label, color, Icon }) => {
+        <div className="grid grid-cols-2 gap-2">
+          {availableBands.map(({ id, label, color, Icon }, idx) => {
             const active = band === id;
+            const spanLast = habit.bandCount === 3 && idx === 2;
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => setBand(id)}
-                className="min-h-[48px] px-3 py-2 rounded-xl border flex items-center gap-2 text-xs font-semibold transition-colors"
+                onClick={() => {
+                  setBand(id);
+                  setConfirmingSlip(false);
+                }}
+                className={`min-h-[48px] px-3 py-2 rounded-xl border flex items-center gap-2 text-xs font-semibold transition-colors ${
+                  spanLast ? "col-span-2" : ""
+                }`}
                 style={{
                   borderColor: active ? color : "var(--hebb-border)",
                   backgroundColor: active ? "var(--hebb-surface-recessed)" : "transparent",
@@ -132,7 +162,7 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
                 }}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{label}</span>
+                <span>{label}</span>
               </button>
             );
           })}
@@ -273,17 +303,52 @@ export function QuickLogSheet({ open, habit, onClose, onSave }: QuickLogSheetPro
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={handleSave}
-          className="w-full min-h-[48px] rounded-full font-semibold text-sm transition-opacity hover:opacity-90"
-          style={{
-            backgroundColor: "var(--hebb-green)",
-            color: "var(--hebb-surface-elevated)",
-          }}
-        >
-          Save Entry
-        </button>
+        {confirmingSlip ? (
+          <div
+            className="rounded-xl border p-3.5 space-y-2.5 text-xs"
+            style={{
+              borderColor: "var(--hebb-red)",
+              backgroundColor: "var(--hebb-surface-recessed)",
+            }}
+          >
+            <p className="leading-relaxed" style={{ color: "var(--hebb-ink)" }}>
+              Logging a slip resets your clear streak (past history stays intact). You can edit this day later.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmingSlip(false)}
+                className="flex-1 min-h-[42px] rounded-full border font-medium"
+                style={{ borderColor: "var(--hebb-border)", color: "var(--hebb-ink)" }}
+              >
+                Go back
+              </button>
+              <button
+                type="button"
+                onClick={commitSave}
+                className="flex-1 min-h-[42px] rounded-full font-semibold"
+                style={{
+                  backgroundColor: "var(--hebb-red)",
+                  color: "var(--hebb-surface-elevated)",
+                }}
+              >
+                Confirm &amp; save
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={handleSave}
+            className="w-full min-h-[48px] rounded-full font-semibold text-sm transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: "var(--hebb-green)",
+              color: "var(--hebb-surface-elevated)",
+            }}
+          >
+            Save Entry
+          </button>
+        )}
       </div>
     </div>
   );

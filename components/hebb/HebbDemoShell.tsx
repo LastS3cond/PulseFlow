@@ -5,14 +5,13 @@ import type { DashboardIncident } from "@/app/actions/incidents";
 import {
   createInitialHabits,
   RESEARCH_STUDIES,
-  TOP_35_GAMBLING_DOMAINS,
 } from "@/lib/hebb/data";
 import {
   computeHebbianSnapshot,
+  formatReadableDate,
   generateScenarioRecords,
   isoDateOffset,
   mapTrajectoryIncidentsToHebb,
-  weekdayLetter,
 } from "@/lib/hebb/engine";
 import type {
   ArtworkStyle,
@@ -24,30 +23,34 @@ import type {
 } from "@/lib/hebb/types";
 import {
   ArrowLeftRight,
+  BarChart3,
   BookOpen,
   ChevronDown,
   ExternalLink,
   Home,
-  LineChart,
   Plus,
-  Shield,
-  SlidersHorizontal,
+  Settings,
+  ShieldCheck,
   Undo2,
   Wind,
 } from "lucide-react";
 import {
   OnboardingSheet,
   SafariShieldPreview,
-  StyleSheet,
+  SettingsSheet,
   WeeklyReviewSheet,
 } from "./AuxiliarySheets";
 import { BrainAtlasSvg } from "./BrainAtlasSvg";
 import { DayDetailSheet } from "./DayDetailSheet";
+import {
+  HabitProtectionSheet,
+  type HabitProtectionConfig,
+} from "./HabitProtectionSheet";
 import { PathwaysArtwork } from "./PathwaysArtwork";
 import { QuickLogSheet } from "./QuickLogSheet";
 import { SomaticSosModal } from "./SomaticSosModal";
 
-type ActiveTab = "home" | "insights" | "blocker" | "research";
+type ActiveTab = "home" | "insights" | "research";
 
 interface HebbDemoShellProps {
   onSwitchToClassic: () => void;
@@ -58,6 +61,71 @@ interface HebbDemoShellProps {
 interface UndoState {
   message: string;
   restore: () => void;
+}
+
+function createInitialProtections(): Record<string, HabitProtectionConfig> {
+  return {
+    pornography: {
+      adultFilterOn: true,
+      gamblingPackOn: false,
+      bedtimeLockOn: true,
+      strictLockHours: null,
+      customDomains: ["example-drift.com", "late-loop.net"],
+      dailyUnitCap: 0,
+      delayOrReminderOn: true,
+      replacementCue: "",
+    },
+    gambling: {
+      adultFilterOn: false,
+      gamblingPackOn: true,
+      bedtimeLockOn: true,
+      strictLockHours: null,
+      customDomains: ["parlay-check.example"],
+      dailyUnitCap: 0,
+      delayOrReminderOn: true,
+      replacementCue: "",
+    },
+    alcohol: {
+      adultFilterOn: false,
+      gamblingPackOn: false,
+      bedtimeLockOn: false,
+      strictLockHours: null,
+      customDomains: [],
+      dailyUnitCap: 2,
+      delayOrReminderOn: true,
+      replacementCue: "Sparkling water + lime",
+    },
+    nicotine: {
+      adultFilterOn: false,
+      gamblingPackOn: false,
+      bedtimeLockOn: false,
+      strictLockHours: null,
+      customDomains: [],
+      dailyUnitCap: 4,
+      delayOrReminderOn: true,
+      replacementCue: "30s cold face rinse",
+    },
+  };
+}
+
+function formatHourShort(h: number): string {
+  const norm = ((h % 24) + 24) % 24;
+  if (norm === 0) return "12 AM";
+  if (norm < 12) return `${norm} AM`;
+  if (norm === 12) return "12 PM";
+  return `${norm - 12} PM`;
+}
+
+function monthShortFromIso(iso: string): string {
+  const [, m] = iso.split("-").map(Number);
+  return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
+    (m || 1) - 1
+  ];
+}
+
+function weekdayLetter(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return ["S", "M", "T", "W", "T", "F", "S"][new Date(y, (m || 1) - 1, d || 1).getDay()];
 }
 
 export function HebbDemoShell({
@@ -74,6 +142,11 @@ export function HebbDemoShell({
   const [activeHabitId, setActiveHabitId] = useState("pornography");
   const [showHabitMenu, setShowHabitMenu] = useState(false);
 
+  const [protections, setProtections] = useState<Record<string, HabitProtectionConfig>>(() =>
+    createInitialProtections()
+  );
+  const [isPlusSubscribed, setIsPlusSubscribed] = useState(false);
+
   const [scenario, setScenario] = useState<ScenarioPreset>("realistic_90d");
   const [useLiveData, setUseLiveData] = useState(
     Boolean(sourceIncidents && sourceIncidents.length > 0)
@@ -82,7 +155,8 @@ export function HebbDemoShell({
   // Sheets & modals
   const [logOpen, setLogOpen] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
-  const [styleOpen, setStyleOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [protectionOpen, setProtectionOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [shieldPreviewOpen, setShieldPreviewOpen] = useState(false);
@@ -96,24 +170,13 @@ export function HebbDemoShell({
     "All" | "Urges" | "Sleep" | "Habits" | "Ethics"
   >("All");
 
-  // Blocker controls
-  const [adultAuto, setAdultAuto] = useState(true);
-  const [gamblingOn, setGamblingOn] = useState(true);
-  const [showGamblingList, setShowGamblingList] = useState(false);
-  const [customDomains, setCustomDomains] = useState<string[]>([
-    "example-drift.com",
-    "late-loop.net",
-  ]);
-  const [newDomain, setNewDomain] = useState("");
-  const [strictLockHours, setStrictLockHours] = useState<number | null>(null);
-
   // Undo toast (UX Principle 5: User Control)
   const [undoState, setUndoState] = useState<UndoState | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const scrollRef = useRef<HTMLElement | null>(null);
 
-  // Restore persisted theme/artwork/habit across Classic <-> New UI switches
+  // Restore persisted theme/artwork/habit/plus across Classic <-> New UI switches
   useEffect(() => {
     try {
       const savedTheme = localStorage.getItem("hebb_theme");
@@ -128,6 +191,8 @@ export function HebbDemoShell({
       }
       const savedHabit = localStorage.getItem("hebb_active_habit");
       if (savedHabit) setActiveHabitId(savedHabit);
+      const savedPlus = localStorage.getItem("hebb_plus_active");
+      if (savedPlus === "true") setIsPlusSubscribed(true);
     } catch {
       // ignore storage errors
     }
@@ -140,26 +205,63 @@ export function HebbDemoShell({
       localStorage.setItem("hebb_theme", theme);
       localStorage.setItem("hebb_artwork", artwork);
       localStorage.setItem("hebb_active_habit", activeHabitId);
+      localStorage.setItem("hebb_plus_active", String(isPlusSubscribed));
     } catch {
       // ignore storage errors
     }
-  }, [mounted, theme, artwork, activeHabitId]);
+  }, [mounted, theme, artwork, activeHabitId, isPlusSubscribed]);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTo({ top: 0 });
     }
+    setShowHabitMenu(false);
   }, [tab]);
+
+  // Smooth-scroll to highlighted study inside Research after Brain Atlas click
+  useEffect(() => {
+    if (tab !== "research" || !highlightedStudyId) return;
+    const id = setTimeout(() => {
+      document
+        .getElementById(`study-${highlightedStudyId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 60);
+    return () => clearTimeout(id);
+  }, [tab, highlightedStudyId, researchTopic]);
+
+  // Close any open sheet, modal, or dropdown with Escape (keyboard accessibility)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showHabitMenu) setShowHabitMenu(false);
+      else if (shieldPreviewOpen) setShieldPreviewOpen(false);
+      else if (onboardingOpen) setOnboardingOpen(false);
+      else if (reviewOpen) setReviewOpen(false);
+      else if (protectionOpen) setProtectionOpen(false);
+      else if (settingsOpen) setSettingsOpen(false);
+      else if (sosOpen) setSosOpen(false);
+      else if (logOpen) setLogOpen(false);
+      else if (selectedDayIso) setSelectedDayIso(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    showHabitMenu,
+    shieldPreviewOpen,
+    onboardingOpen,
+    reviewOpen,
+    protectionOpen,
+    settingsOpen,
+    sosOpen,
+    logOpen,
+    selectedDayIso,
+  ]);
 
   const showToast = (message: string, restore?: () => void) => {
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     setUndoState({
       message,
-      restore:
-        restore ||
-        (() => {
-          setUndoState(null);
-        }),
+      restore: restore || (() => setUndoState(null)),
     });
     undoTimerRef.current = setTimeout(() => {
       setUndoState(null);
@@ -167,6 +269,8 @@ export function HebbDemoShell({
   };
 
   const activeHabit = habits.find((h) => h.id === activeHabitId) || habits[0];
+  const activeProtection =
+    protections[activeHabit.id] || createInitialProtections().pornography;
 
   const effectiveRecords = useMemo<HebbDayRecord[]>(() => {
     if (
@@ -334,32 +438,64 @@ export function HebbDemoShell({
     showToast("Reset to clear", () => setHabits(prevHabits));
   };
 
-  const addCustomDomain = () => {
-    const clean = newDomain
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\//, "")
-      .split("/")[0];
-    if (!clean || !clean.includes(".")) return;
-    if (customDomains.length >= 10) {
-      showToast("Free plan includes 10 custom sites");
-      return;
+  const handleUpdateProtection = (
+    next: HabitProtectionConfig,
+    toastMsg?: string
+  ) => {
+    const prev = protections[activeHabit.id];
+    setProtections((map) => ({ ...map, [activeHabit.id]: next }));
+    if (toastMsg) {
+      showToast(toastMsg, () =>
+        setProtections((map) => ({ ...map, [activeHabit.id]: prev }))
+      );
     }
-    if (!customDomains.includes(clean)) {
-      const prevDomains = customDomains;
-      setCustomDomains((prev) => [...prev, clean]);
-      showToast(`Added ${clean}`, () => setCustomDomains(prevDomains));
-    }
-    setNewDomain("");
   };
 
-  const removeCustomDomain = (d: string) => {
-    const prevDomains = customDomains;
-    setCustomDomains((prev) => prev.filter((x) => x !== d));
-    showToast(`Removed ${d}`, () => setCustomDomains(prevDomains));
+  const handleExportData = () => {
+    try {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        app: "Hebb (sandbox demo export)",
+        plan: isPlusSubscribed ? "plus" : "free",
+        habits,
+        protections,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `hebb-export-${isoDateOffset(0)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Data exported as JSON");
+    } catch {
+      showToast("Could not export in this browser");
+    }
   };
 
-  // Plain-English, honest hero headline (no fake % rewired, no developer jargon!)
+  const handleDeleteAccount = () => {
+    setHabits((prev) => prev.map((h) => ({ ...h, records: [] })));
+    setProtections(createInitialProtections());
+    setIsPlusSubscribed(false);
+    setReviewsCompleted(0);
+    setUseLiveData(false);
+    setSelectedDayIso(null);
+    try {
+      localStorage.removeItem("hebb_theme");
+      localStorage.removeItem("hebb_artwork");
+      localStorage.removeItem("hebb_active_habit");
+      localStorage.removeItem("hebb_plus_active");
+    } catch {
+      // ignore storage errors
+    }
+    showToast("All sandbox data deleted");
+  };
+
+  // Plain-English, honest hero headline
   const heroTitle =
     effectiveRecords.length === 0
       ? "A fresh start"
@@ -375,23 +511,109 @@ export function HebbDemoShell({
 
   const heroSubtitle =
     effectiveRecords.length === 0
-      ? `Protected by ${adultAuto ? "content filtering" : "your plan"} · new day resets at 6:00 AM`
+      ? `Resets ${activeHabit.wakeRolloverHour}:00 AM · zero data logged yet`
       : `${snapshot.percentDaysClean}% clear · ${snapshot.defendedCount} caught early · ${snapshot.surfedCount} urges passed`;
 
   const last7 = effectiveRecords.slice(-7);
-  const heatmapDays = effectiveRecords.slice(-84);
   const showPauseAccessory =
     snapshot.lastBand === "amber" || snapshot.lastBand === "red_plus";
 
-  const hourlyBins = useMemo(() => {
+  // Compact horizontal 7-row × 12-week calendar matrix
+  const calendarWeeks = useMemo(() => {
+    const slice = effectiveRecords.slice(-84);
+    const totalCols = 12;
+    const padCount = Math.max(0, totalCols * 7 - slice.length);
+    const padded: Array<HebbDayRecord | null> = [
+      ...Array.from({ length: padCount }, () => null),
+      ...slice,
+    ];
+    const weeks: Array<Array<HebbDayRecord | null>> = [];
+    for (let c = 0; c < totalCols; c++) {
+      weeks.push(padded.slice(c * 7, c * 7 + 7));
+    }
+    const labels: string[] = [];
+    let lastMonth = "";
+    for (let c = 0; c < totalCols; c++) {
+      const firstReal = weeks[c].find(Boolean);
+      const m = firstReal ? monthShortFromIso(firstReal.logicalDate) : "";
+      if (m && m !== lastMonth) {
+        labels.push(m);
+        lastMonth = m;
+      } else {
+        labels.push("");
+      }
+    }
+    return { weeks, labels };
+  }, [effectiveRecords]);
+
+  // Diurnal 24h bins + dynamic top triggers + dynamic weekly summary (strictly per-addiction!)
+  const insightsAnalytics = useMemo(() => {
     const bins = new Array(24).fill(0);
+    const triggerCounts = new Map<string, number>();
+    let slipsTotal = 0;
+    let shortSleepSlips = 0;
+    let lateNightSlips = 0;
+    let earlyCatches = 0;
+
     for (const r of effectiveRecords) {
       if (r.band === "clean") continue;
-      if (sleepFilterShort && (r.sleepHours ?? 7.5) >= 6.0) continue;
-      bins[r.hourLogged ?? 23] += 1;
+      slipsTotal += 1;
+      if (r.defended) earlyCatches += 1;
+      const isShortSleep = (r.sleepHours ?? 7.5) < 6.0;
+      if (isShortSleep) shortSleepSlips += 1;
+      const hr = r.hourLogged ?? 23;
+      if (hr >= 22 || hr < 3) lateNightSlips += 1;
+      if (!sleepFilterShort || isShortSleep) {
+        bins[hr] += 1;
+      }
+      for (const t of r.triggers) {
+        triggerCounts.set(t, (triggerCounts.get(t) || 0) + 1);
+      }
     }
-    return { bins, max: Math.max(1, ...bins) };
-  }, [effectiveRecords, sleepFilterShort]);
+
+    const maxBin = Math.max(1, ...bins);
+    let peakHour = 23;
+    let peakCount = 0;
+    for (let h = 0; h < 24; h++) {
+      if (bins[h] > peakCount) {
+        peakCount = bins[h];
+        peakHour = h;
+      }
+    }
+
+    const topTriggers = Array.from(triggerCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4);
+    const maxTrigger = topTriggers[0]?.[1] || 1;
+
+    const shortSleepPct =
+      slipsTotal > 0 ? Math.round((shortSleepSlips / slipsTotal) * 100) : 0;
+    const latePct =
+      slipsTotal > 0 ? Math.round((lateNightSlips / slipsTotal) * 100) : 0;
+
+    let summaryText: string;
+    if (effectiveRecords.length === 0) {
+      summaryText = `No entries logged yet for ${activeHabit.name}. Your timing summary appears after a few check-ins.`;
+    } else if (slipsTotal === 0) {
+      summaryText = `Every tracked day for ${activeHabit.name} stayed clear (${snapshot.surfedCount} urges passed). Keep your If-Then cue handy during tired evenings.`;
+    } else {
+      const windowNote =
+        latePct >= 50
+          ? `${latePct}% of entries clustered late night around ${formatHourShort(peakHour)}`
+          : `peak activity fell around ${formatHourShort(peakHour)}`;
+      summaryText = `For ${activeHabit.name}, ${windowNote}, with ${shortSleepPct}% following under 6 hours of sleep. ${earlyCatches} ${
+        earlyCatches === 1 ? "entry was" : "entries were"
+      } caught early.`;
+    }
+
+    return {
+      bins,
+      maxBin,
+      topTriggers,
+      maxTrigger,
+      summaryText,
+    };
+  }, [effectiveRecords, sleepFilterShort, activeHabit.name, snapshot.surfedCount]);
 
   const substanceStats = useMemo(() => {
     if (activeHabit.domain !== "substance") return null;
@@ -401,14 +623,63 @@ export function HebbDemoShell({
     return {
       saved: Math.round(unitsAvoided * (activeHabit.unitCost || 0)),
       kcal: Math.round(unitsAvoided * (activeHabit.unitCalories || 0)),
+      unitsAvoided,
     };
   }, [activeHabit, effectiveRecords]);
 
+  // Scoped protection summary label for Home tab
+  const protectionSummary = useMemo(() => {
+    if (activeHabit.id === "pornography") {
+      return {
+        title: "Pornography shield",
+        detail: activeProtection.strictLockHours
+          ? `Locked ${activeProtection.strictLockHours}h · adult filter on`
+          : activeProtection.adultFilterOn
+          ? `Adult filter on · ${activeProtection.customDomains.length} custom sites`
+          : "Adult filter paused",
+      };
+    }
+    if (activeHabit.id === "gambling") {
+      return {
+        title: "Gambling shield",
+        detail: activeProtection.strictLockHours
+          ? `Locked ${activeProtection.strictLockHours}h · Top 35 active`
+          : activeProtection.gamblingPackOn
+          ? `Top 35 sites on · ${activeProtection.customDomains.length} custom`
+          : "Gambling pack paused",
+      };
+    }
+    if (activeHabit.id === "alcohol") {
+      return {
+        title: "Alcohol safeguards",
+        detail: activeProtection.strictLockHours
+          ? `24h alcohol-free lock active`
+          : `≤${activeProtection.dailyUnitCap} drinks/day${
+              activeProtection.delayOrReminderOn ? " · 6 PM reminder" : ""
+            }`,
+      };
+    }
+    return {
+      title: "Nicotine safeguards",
+      detail: activeProtection.strictLockHours
+        ? `24h nicotine-free lock active`
+        : `≤${activeProtection.dailyUnitCap} pouches/day${
+            activeProtection.delayOrReminderOn ? " · +60m delay" : ""
+          }`,
+    };
+  }, [activeHabit.id, activeProtection]);
+
+  const habitScopedStudies = useMemo(() => {
+    return RESEARCH_STUDIES.filter(
+      (s) => !s.habitIds || s.habitIds.includes(activeHabit.id)
+    );
+  }, [activeHabit.id]);
+
   const filteredStudies = useMemo(() => {
     return researchTopic === "All"
-      ? RESEARCH_STUDIES
-      : RESEARCH_STUDIES.filter((s) => s.topic === researchTopic);
-  }, [researchTopic]);
+      ? habitScopedStudies
+      : habitScopedStudies.filter((s) => s.topic === researchTopic);
+  }, [habitScopedStudies, researchTopic]);
 
   const dayColor = (b: Band) =>
     b === "clean"
@@ -419,6 +690,7 @@ export function HebbDemoShell({
       ? "var(--hebb-red)"
       : "var(--hebb-red-plus)";
 
+  const pageTitle = tab === "home" ? "Home" : tab === "insights" ? "Insights" : "Research";
   const themeClass = theme === "light" ? "hebb-light" : "hebb-dark";
 
   if (!mounted) {
@@ -438,7 +710,7 @@ export function HebbDemoShell({
         color: "var(--hebb-ink)",
       }}
     >
-      {/* Desktop-only quiet external Classic Trajectory pill (never crowds the phone!) */}
+      {/* Desktop-only quiet external Classic Trajectory switch */}
       <div className="hidden sm:flex fixed top-4 right-5 z-20 items-center gap-2">
         <button
           type="button"
@@ -455,7 +727,7 @@ export function HebbDemoShell({
         </button>
       </div>
 
-      {/* Viewport-Locked App Frame: bottom nav NEVER clips or scrolls offscreen! */}
+      {/* Viewport-Locked App Frame */}
       <div
         className="relative w-full h-full sm:w-[412px] sm:h-[min(844px,calc(100dvh-40px))] sm:rounded-[36px] sm:border flex flex-col overflow-hidden"
         style={{
@@ -467,64 +739,65 @@ export function HebbDemoShell({
               : "0 24px 64px rgba(0, 0, 0, 0.52)",
         }}
       >
-        {/* Scrollable Content Region */}
-        <main
-          ref={scrollRef}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain relative"
+        {/* ==================== CONSTANT PERSISTENT HEADER (ALL TABS!) ==================== */}
+        <header
+          className="h-[54px] shrink-0 px-3.5 border-b flex items-center justify-between gap-2 z-30 relative"
+          style={{
+            backgroundColor: "var(--hebb-surface-elevated)",
+            borderColor: "var(--hebb-border)",
+          }}
         >
-          {/* ==================== TAB 1: HOME ==================== */}
-          {tab === "home" && (
-            <div className="flex flex-col pb-6">
-              {/* Full-Bleed Painterly Artwork Header */}
-              <div className="relative">
-                <PathwaysArtwork
-                  snapshot={snapshot}
-                  artwork={artwork}
-                  theme={theme}
-                  habitName={activeHabit.name}
-                />
+          <div className="flex items-center gap-1.5 min-w-0">
+            <div className="relative min-w-0">
+              <button
+                type="button"
+                onClick={() => setShowHabitMenu((v) => !v)}
+                className="min-h-[32px] max-w-[126px] inline-flex items-center gap-1 px-2.5 rounded-full text-xs font-medium border truncate focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
+                style={{
+                  backgroundColor: "var(--hebb-surface-recessed)",
+                  borderColor: "var(--hebb-border)",
+                  color: "var(--hebb-ink)",
+                }}
+                aria-haspopup="listbox"
+                aria-expanded={showHabitMenu}
+              >
+                <span className="truncate">{activeHabit.name}</span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0" />
+              </button>
 
-                {/* Minimal Floating Overlay Header directly over sky */}
-                <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-3.5 z-20">
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setShowHabitMenu((v) => !v)}
-                      className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold backdrop-blur-md border"
-                      style={{
-                        backgroundColor:
-                          theme === "light"
-                            ? "rgba(251, 248, 242, 0.78)"
-                            : "rgba(18, 22, 26, 0.72)",
-                        borderColor:
-                          theme === "light"
-                            ? "rgba(26, 31, 28, 0.12)"
-                            : "rgba(239, 236, 230, 0.16)",
-                        color: "var(--hebb-ink)",
-                      }}
-                    >
-                      <span>{activeHabit.name}</span>
-                      <ChevronDown className="w-3.5 h-3.5 opacity-70" />
-                    </button>
-
-                    {showHabitMenu && (
+              {showHabitMenu && (
+                <div
+                  className="absolute left-0 mt-1.5 w-52 rounded-2xl border p-1.5 z-40 shadow-xl space-y-1"
+                  style={{
+                    borderColor: "var(--hebb-border)",
+                    backgroundColor: "var(--hebb-surface-elevated)",
+                  }}
+                  role="listbox"
+                  aria-label="Choose habit to track"
+                >
+                  {(["behavioral", "substance"] as const).map((domain) => (
+                    <div key={domain}>
                       <div
-                        className="absolute left-0 mt-1.5 w-48 rounded-2xl border p-1.5 z-30 shadow-xl"
-                        style={{
-                          borderColor: "var(--hebb-border)",
-                          backgroundColor: "var(--hebb-surface-elevated)",
-                        }}
+                        className="px-2.5 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wider"
+                        style={{ color: "var(--hebb-ink-tertiary)" }}
                       >
-                        {habits.map((h) => (
+                        {domain === "behavioral" ? "Behavioral" : "Substance"}
+                      </div>
+                      {habits
+                        .filter((h) => h.domain === domain)
+                        .map((h) => (
                           <button
                             key={h.id}
                             type="button"
+                            role="option"
+                            aria-selected={h.id === activeHabit.id}
                             onClick={() => {
                               setActiveHabitId(h.id);
                               setShowHabitMenu(false);
                               setSelectedDayIso(null);
+                              setHighlightedStudyId(null);
                             }}
-                            className="w-full min-h-[40px] px-3 rounded-xl flex items-center justify-between text-xs"
+                            className="w-full min-h-[38px] px-2.5 rounded-xl flex items-center justify-between text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
                             style={{
                               backgroundColor:
                                 h.id === activeHabit.id
@@ -535,84 +808,102 @@ export function HebbDemoShell({
                           >
                             <span className="font-medium">{h.name}</span>
                             <span style={{ color: "var(--hebb-ink-tertiary)" }}>
-                              {h.domain === "behavioral" ? "4 bands" : "3 bands"}
+                              {h.domain === "behavioral" ? "Shield" : "Limits"}
                             </span>
                           </button>
                         ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={onSwitchToClassic}
-                      className="sm:hidden w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center"
-                      style={{
-                        backgroundColor:
-                          theme === "light"
-                            ? "rgba(251, 248, 242, 0.78)"
-                            : "rgba(18, 22, 26, 0.72)",
-                        borderColor:
-                          theme === "light"
-                            ? "rgba(26, 31, 28, 0.12)"
-                            : "rgba(239, 236, 230, 0.16)",
-                        color: "var(--hebb-ink)",
-                      }}
-                      aria-label="Switch to Classic Trajectory"
-                      title="Classic Trajectory"
-                    >
-                      <ArrowLeftRight className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setStyleOpen(true)}
-                      className="w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center"
-                      style={{
-                        backgroundColor:
-                          theme === "light"
-                            ? "rgba(251, 248, 242, 0.78)"
-                            : "rgba(18, 22, 26, 0.72)",
-                        borderColor:
-                          theme === "light"
-                            ? "rgba(26, 31, 28, 0.12)"
-                            : "rgba(239, 236, 230, 0.16)",
-                        color: "var(--hebb-ink)",
-                      }}
-                      aria-label="Appearance and preview controls"
-                      title="Appearance & scenes"
-                    >
-                      <SlidersHorizontal className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSosOpen(true)}
-                      className="min-h-[38px] px-3.5 rounded-full backdrop-blur-md border text-xs font-semibold"
-                      style={{
-                        backgroundColor:
-                          theme === "light"
-                            ? "rgba(251, 248, 242, 0.86)"
-                            : "rgba(18, 22, 26, 0.80)",
-                        borderColor: "var(--hebb-red)",
-                        color: "var(--hebb-red)",
-                      }}
-                    >
-                      SOS
-                    </button>
-                  </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
+              )}
+            </div>
+            <span
+              className="text-sm shrink-0 select-none"
+              style={{ color: "var(--hebb-ink-tertiary)" }}
+              aria-hidden="true"
+            >
+              /
+            </span>
+            <h1
+              className="text-[16px] font-semibold tracking-tight leading-none shrink-0"
+              style={{ fontFamily: "var(--hebb-serif)" }}
+            >
+              {pageTitle}
+            </h1>
+          </div>
 
-              {/* Seamless Editorial Content Directly Beneath Feathered Horizon */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onSwitchToClassic}
+              className="sm:hidden w-[34px] h-[34px] rounded-full border flex items-center justify-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
+              style={{
+                borderColor: "var(--hebb-border)",
+                backgroundColor: "var(--hebb-canvas)",
+                color: "var(--hebb-ink)",
+              }}
+              aria-label="Switch to Classic Trajectory"
+              title="Classic Trajectory"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="w-[34px] h-[34px] rounded-full border flex items-center justify-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
+              style={{
+                borderColor: "var(--hebb-border)",
+                backgroundColor: "var(--hebb-canvas)",
+                color: "var(--hebb-ink)",
+              }}
+              aria-label="Settings"
+              title="Settings"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSosOpen(true)}
+              className="min-h-[34px] px-3 rounded-full border text-xs font-semibold shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600/60"
+              style={{
+                borderColor: "var(--hebb-red)",
+                color: "var(--hebb-red)",
+                backgroundColor: "transparent",
+              }}
+            >
+              SOS
+            </button>
+          </div>
+        </header>
+
+        {/* Scrollable Content Region */}
+        <main
+          ref={scrollRef}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain relative"
+          onClick={() => {
+            if (showHabitMenu) setShowHabitMenu(false);
+          }}
+        >
+          {/* ==================== TAB 1: HOME ==================== */}
+          {tab === "home" && (
+            <div className="flex flex-col pb-6">
+              {/* Unobstructed full-bleed painterly artwork directly beneath constant header */}
+              <PathwaysArtwork
+                snapshot={snapshot}
+                artwork={artwork}
+                theme={theme}
+                habitName={activeHabit.name}
+              />
+
+              {/* Seamless Editorial Content */}
               <div className="px-5 space-y-5 -mt-2 relative z-10">
-                {/* 1. Primary Hero Readout */}
                 <div className="space-y-1">
-                  <h1
+                  <h2
                     className="text-[30px] leading-[1.1] font-semibold tracking-tight tabular-nums"
                     style={{ fontFamily: "var(--hebb-serif)" }}
                   >
                     {heroTitle}
-                  </h1>
+                  </h2>
                   <p
                     className="text-xs leading-relaxed tabular-nums"
                     style={{ color: "var(--hebb-ink-secondary)" }}
@@ -621,7 +912,6 @@ export function HebbDemoShell({
                   </p>
                 </div>
 
-                {/* Contextual calm breathing nudge (only on Amber/Red+) */}
                 {showPauseAccessory && (
                   <button
                     type="button"
@@ -641,12 +931,15 @@ export function HebbDemoShell({
                   </button>
                 )}
 
-                {/* 2. Hairline-Separated 7-Day Rhythm Strip (Zero card box!) */}
+                {/* Past 7 Days Strip + Color-Matched Legend */}
                 <div
                   className="pt-4 border-t space-y-2.5"
                   style={{ borderColor: "var(--hebb-border)" }}
                 >
-                  <div className="flex items-center justify-between text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
+                  <div
+                    className="flex items-center justify-between text-xs"
+                    style={{ color: "var(--hebb-ink-secondary)" }}
+                  >
                     <span>Past 7 days</span>
                     <span style={{ color: "var(--hebb-ink-tertiary)" }}>
                       Resets {activeHabit.wakeRolloverHour}:00 AM
@@ -657,17 +950,23 @@ export function HebbDemoShell({
                       last7.map((d) => {
                         const shortSleep = (d.sleepHours ?? 7) < 6.0;
                         const isClean = d.band === "clean";
+                        const isAmber = d.band === "amber";
+                        const isSlip = d.band === "red" || d.band === "red_plus";
                         const filled =
-                          d.band === "red" ||
-                          d.band === "red_plus" ||
-                          (isClean && d.urgesSurfed > 0);
+                          isSlip || (isClean && d.urgesSurfed > 0);
+                        const dayDesc = `${formatReadableDate(d.logicalDate)} — ${
+                          activeHabit.customBandLabels[d.band]
+                        }${isClean && d.urgesSurfed > 0 ? " (urge passed)" : ""}${
+                          shortSleep ? ", under 6h sleep" : ""
+                        }`;
                         return (
                           <button
                             key={d.logicalDate}
                             type="button"
                             onClick={() => setSelectedDayIso(d.logicalDate)}
                             className="min-h-[54px] flex flex-col items-center justify-center gap-1.5 rounded-xl transition-colors hover:bg-black/5"
-                            aria-label={`Open ${d.logicalDate}`}
+                            aria-label={dayDesc}
+                            title={dayDesc}
                           >
                             <span
                               className="text-xs"
@@ -676,7 +975,13 @@ export function HebbDemoShell({
                               {weekdayLetter(d.logicalDate)}
                             </span>
                             <span
-                              className="w-3.5 h-3.5 rounded-full border-2"
+                              className={
+                                isSlip
+                                  ? "w-3 h-3 rotate-45 rounded-[2px] border-2"
+                                  : isAmber
+                                  ? "w-3.5 h-3.5 rounded-full border-2 border-dashed"
+                                  : "w-3.5 h-3.5 rounded-full border-2"
+                              }
                               style={{
                                 borderColor: dayColor(d.band),
                                 backgroundColor: filled ? dayColor(d.band) : "transparent",
@@ -689,7 +994,6 @@ export function HebbDemoShell({
                                   ? "var(--hebb-amber)"
                                   : "transparent",
                               }}
-                              title={shortSleep ? "Short sleep (<6h)" : undefined}
                             />
                           </button>
                         );
@@ -723,6 +1027,20 @@ export function HebbDemoShell({
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <span
+                        className="w-2 h-2 rounded-full border-[1.5px] border-dashed"
+                        style={{ borderColor: "var(--hebb-amber)" }}
+                      />
+                      Drift
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span
+                        className="w-1.5 h-1.5 rotate-45 rounded-[1px]"
+                        style={{ backgroundColor: "var(--hebb-red)" }}
+                      />
+                      Slip
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span
                         className="w-1.5 h-1.5 rounded-full"
                         style={{ backgroundColor: "var(--hebb-amber)" }}
                       />
@@ -731,75 +1049,79 @@ export function HebbDemoShell({
                   </div>
                 </div>
 
-                {/* 3. If-Then Anchor & Weekly Review Link */}
+                {/* Your If-Then Plan (Weekly review tucked neatly onto header row) */}
                 <div
-                  className="pt-4 border-t space-y-3"
+                  className="pt-4 border-t space-y-1.5"
                   style={{ borderColor: "var(--hebb-border)" }}
                 >
-                  <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
                     <div
                       className="text-xs font-medium"
                       style={{ color: "var(--hebb-ink-secondary)" }}
                     >
                       Your plan
                     </div>
-                    <p className="text-sm leading-snug" style={{ color: "var(--hebb-ink)" }}>
-                      If {activeHabit.ifCue.toLowerCase()}, then{" "}
-                      {activeHabit.thenAction.toLowerCase()}.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1 text-xs">
                     <button
                       type="button"
                       onClick={() => setReviewOpen(true)}
-                      className="font-medium underline underline-offset-4"
+                      className="text-xs font-medium underline underline-offset-4"
                       style={{ color: "var(--hebb-green)" }}
                     >
                       Weekly review ({reviewsCompleted}/4)
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setStyleOpen(true)}
-                      className="underline underline-offset-4"
+                  </div>
+                  <p className="text-sm leading-snug" style={{ color: "var(--hebb-ink)" }}>
+                    If {activeHabit.ifCue.toLowerCase()}, then{" "}
+                    {activeHabit.thenAction.toLowerCase()}.
+                  </p>
+                </div>
+
+                {/* Scoped Per-Addiction Protection / Safeguards Row */}
+                <div
+                  className="pt-4 border-t flex items-center justify-between gap-3"
+                  style={{ borderColor: "var(--hebb-border)" }}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-sm font-medium">
+                      <ShieldCheck
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: "var(--hebb-green)" }}
+                      />
+                      <span className="truncate">{protectionSummary.title}</span>
+                    </div>
+                    <p
+                      className="text-xs mt-0.5 truncate"
                       style={{ color: "var(--hebb-ink-secondary)" }}
                     >
-                      Change scene
-                    </button>
+                      {protectionSummary.detail}
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setProtectionOpen(true)}
+                    className="min-h-[34px] px-3.5 rounded-full border text-xs font-medium shrink-0"
+                    style={{
+                      borderColor: "var(--hebb-border)",
+                      color: "var(--hebb-ink)",
+                    }}
+                  >
+                    Manage
+                  </button>
                 </div>
               </div>
             </div>
           )}
 
-          {/* ==================== TAB 2: INSIGHTS ==================== */}
+          {/* ==================== TAB 2: INSIGHTS (COMPACT & PER-ADDICTION) ==================== */}
           {tab === "insights" && (
-            <div className="px-5 pt-5 pb-6 space-y-6">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h1
-                    className="text-2xl font-semibold tracking-tight"
-                    style={{ fontFamily: "var(--hebb-serif)" }}
-                  >
-                    Insights
-                  </h1>
-                  <p className="text-xs mt-0.5" style={{ color: "var(--hebb-ink-secondary)" }}>
-                    {activeHabit.name} · {effectiveRecords.length} days tracked
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSosOpen(true)}
-                  className="min-h-[38px] px-3.5 rounded-full border text-xs font-semibold"
-                  style={{ borderColor: "var(--hebb-red)", color: "var(--hebb-red)" }}
-                >
-                  SOS
-                </button>
-              </div>
+            <div className="px-5 pt-4 pb-6 space-y-5">
+              <p className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
+                {activeHabit.name} · {effectiveRecords.length} days tracked
+              </p>
 
-              {/* Clean Key Metrics Row (no boxes!) */}
+              {/* Key Metrics Row */}
               <div
-                className="grid grid-cols-3 gap-3 py-4 border-y tabular-nums"
+                className="grid grid-cols-3 gap-3 py-3.5 border-y tabular-nums"
                 style={{ borderColor: "var(--hebb-border)" }}
               >
                 <div>
@@ -841,7 +1163,7 @@ export function HebbDemoShell({
                       <div className="text-xl font-semibold">
                         {activeHabit.id === "alcohol"
                           ? substanceStats?.kcal ?? 0
-                          : Math.round(effectiveRecords.filter((r) => r.band === "clean").length * 4)}
+                          : substanceStats?.unitsAvoided ?? 0}
                       </div>
                       <div className="text-xs mt-0.5" style={{ color: "var(--hebb-ink-secondary)" }}>
                         {activeHabit.id === "alcohol" ? "kcal saved" : "Units kept"}
@@ -851,15 +1173,141 @@ export function HebbDemoShell({
                 )}
               </div>
 
-              {/* Ported Continuity Ladder (Classic Trajectory multi-tier parity!) */}
-              <section className="space-y-2.5">
+              {/* Compact 7×12 Horizontal Calendar Rhythm (~109px tall, NOT 35% of screen!) */}
+              <section className="space-y-2">
+                <div className="flex items-baseline justify-between">
+                  <h2
+                    className="text-base font-semibold tracking-tight"
+                    style={{ fontFamily: "var(--hebb-serif)" }}
+                  >
+                    12-week rhythm
+                  </h2>
+                  <span className="text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
+                    Tap any day
+                  </span>
+                </div>
+
+                <div className="flex gap-1.5 items-start">
+                  {/* Weekday labels on left */}
+                  <div
+                    className="grid grid-rows-7 gap-[3px] pt-[16px] text-[10px] leading-none shrink-0 w-3.5 text-center"
+                    style={{ color: "var(--hebb-ink-tertiary)" }}
+                    aria-hidden="true"
+                  >
+                    <span className="h-[13px] flex items-center justify-center" />
+                    <span className="h-[13px] flex items-center justify-center">M</span>
+                    <span className="h-[13px] flex items-center justify-center" />
+                    <span className="h-[13px] flex items-center justify-center">W</span>
+                    <span className="h-[13px] flex items-center justify-center" />
+                    <span className="h-[13px] flex items-center justify-center">F</span>
+                    <span className="h-[13px] flex items-center justify-center" />
+                  </div>
+
+                  {/* Month header + compact 12-column × 7-row tile matrix */}
+                  <div className="flex-1 min-w-0">
+                    <div
+                      className="grid grid-cols-12 gap-[3px] mb-1 text-[10px] leading-none"
+                      style={{ color: "var(--hebb-ink-tertiary)" }}
+                    >
+                      {calendarWeeks.labels.map((lbl, idx) => (
+                        <span key={idx} className="truncate">
+                          {lbl}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-12 gap-[3px]">
+                      {calendarWeeks.weeks.map((week, wi) => (
+                        <div key={wi} className="grid grid-rows-7 gap-[3px]">
+                          {week.map((d, di) => {
+                            if (!d) {
+                              return (
+                                <span
+                                  key={`pad-${wi}-${di}`}
+                                  className="h-[13px] w-full rounded-[3px]"
+                                  style={{
+                                    backgroundColor: "var(--hebb-surface-recessed)",
+                                    opacity: 0.45,
+                                  }}
+                                  aria-hidden="true"
+                                />
+                              );
+                            }
+                            const cellDesc = `${formatReadableDate(d.logicalDate)} — ${
+                              activeHabit.customBandLabels[d.band]
+                            }${d.band === "clean" && d.urgesSurfed > 0 ? " (urge passed)" : ""}`;
+                            return (
+                              <button
+                                key={d.logicalDate}
+                                type="button"
+                                onClick={() => setSelectedDayIso(d.logicalDate)}
+                                aria-label={cellDesc}
+                                title={cellDesc}
+                                className="h-[13px] w-full rounded-[3px] transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/70"
+                                style={{
+                                  backgroundColor: dayColor(d.band),
+                                  opacity:
+                                    d.band === "clean"
+                                      ? d.urgesSurfed > 0
+                                        ? 0.92
+                                        : 0.25
+                                      : 0.92,
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-none pt-0.5"
+                  style={{ color: "var(--hebb-ink-tertiary)" }}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className="w-2 h-2 rounded-[2px]"
+                      style={{ backgroundColor: "var(--hebb-green)", opacity: 0.25 }}
+                    />
+                    Clear
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className="w-2 h-2 rounded-[2px]"
+                      style={{ backgroundColor: "var(--hebb-green)", opacity: 0.92 }}
+                    />
+                    Urge passed
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className="w-2 h-2 rounded-[2px]"
+                      style={{ backgroundColor: "var(--hebb-amber)", opacity: 0.92 }}
+                    />
+                    Drift
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className="w-2 h-2 rounded-[2px]"
+                      style={{ backgroundColor: "var(--hebb-red)", opacity: 0.92 }}
+                    />
+                    Slip
+                  </span>
+                </div>
+              </section>
+
+              {/* Continuity by Level with Proportional Bars */}
+              <section
+                className="pt-4 border-t space-y-2.5"
+                style={{ borderColor: "var(--hebb-border)" }}
+              >
                 <h2
                   className="text-base font-semibold tracking-tight"
                   style={{ fontFamily: "var(--hebb-serif)" }}
                 >
                   Continuity by level
                 </h2>
-                <div className="divide-y" style={{ borderColor: "var(--hebb-border)" }}>
+                <div className="space-y-2.5">
                   {(snapshot.continuity.portedLevels
                     ? snapshot.continuity.portedLevels.map((lvl) => ({
                         label: lvl.label,
@@ -892,97 +1340,38 @@ export function HebbDemoShell({
                             ]
                           : []),
                       ]
-                  ).map((row) => (
-                    <div
-                      key={row.label}
-                      className="py-2.5 flex items-center justify-between text-xs"
-                      style={{ borderColor: "var(--hebb-border)" }}
-                    >
-                      <span className="inline-flex items-center gap-2.5">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: row.color }}
-                        />
-                        <span className="font-medium">{row.label}</span>
-                      </span>
-                      <span className="tabular-nums" style={{ color: "var(--hebb-ink-secondary)" }}>
-                        {row.days} {row.days === 1 ? "day" : "days"} clear
-                      </span>
-                    </div>
-                  ))}
+                  ).map((row) => {
+                    const maxDays = Math.max(1, effectiveRecords.length);
+                    const pct = Math.min(100, Math.round((row.days / maxDays) * 100));
+                    return (
+                      <div key={row.label} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium">{row.label}</span>
+                          <span
+                            className="tabular-nums"
+                            style={{ color: "var(--hebb-ink-secondary)" }}
+                          >
+                            {row.days} {row.days === 1 ? "day" : "days"} clear
+                          </span>
+                        </div>
+                        <div
+                          className="h-1.5 w-full rounded-full overflow-hidden"
+                          style={{ backgroundColor: "var(--hebb-surface-recessed)" }}
+                        >
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{ width: `${pct}%`, backgroundColor: row.color }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
 
-              {/* 12-Week Rhythm Heatmap (opens DayDetailSheet!) */}
+              {/* 24-Hour Vulnerable Hours + Sleep Filter */}
               <section
-                className="pt-5 border-t space-y-3"
-                style={{ borderColor: "var(--hebb-border)" }}
-              >
-                <div className="flex items-baseline justify-between">
-                  <h2
-                    className="text-base font-semibold tracking-tight"
-                    style={{ fontFamily: "var(--hebb-serif)" }}
-                  >
-                    12-week rhythm
-                  </h2>
-                  <span className="text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
-                    Tap any day
-                  </span>
-                </div>
-                <div className="grid grid-cols-12 gap-1">
-                  {heatmapDays.map((d) => (
-                    <button
-                      key={d.logicalDate}
-                      type="button"
-                      onClick={() => setSelectedDayIso(d.logicalDate)}
-                      aria-label={`Inspect ${d.logicalDate}`}
-                      className="aspect-square rounded-[4px] transition-transform hover:scale-110"
-                      style={{
-                        backgroundColor: dayColor(d.band),
-                        opacity:
-                          d.band === "clean" ? (d.urgesSurfed > 0 ? 0.92 : 0.28) : 0.92,
-                      }}
-                    />
-                  ))}
-                </div>
-                <div
-                  className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-none pt-0.5"
-                  style={{ color: "var(--hebb-ink-tertiary)" }}
-                >
-                  <span className="inline-flex items-center gap-1">
-                    <span
-                      className="w-2 h-2 rounded-[2px]"
-                      style={{ backgroundColor: "var(--hebb-green)", opacity: 0.28 }}
-                    />
-                    Clear
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span
-                      className="w-2 h-2 rounded-[2px]"
-                      style={{ backgroundColor: "var(--hebb-green)", opacity: 0.92 }}
-                    />
-                    Urge passed
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span
-                      className="w-2 h-2 rounded-[2px]"
-                      style={{ backgroundColor: "var(--hebb-amber)", opacity: 0.92 }}
-                    />
-                    Drift
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span
-                      className="w-2 h-2 rounded-[2px]"
-                      style={{ backgroundColor: "var(--hebb-red)", opacity: 0.92 }}
-                    />
-                    Slip
-                  </span>
-                </div>
-              </section>
-
-              {/* 24-Hour Peak Pattern + Sleep Filter */}
-              <section
-                className="pt-5 border-t space-y-3"
+                className="pt-4 border-t space-y-2.5"
                 style={{ borderColor: "var(--hebb-border)" }}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -995,7 +1384,7 @@ export function HebbDemoShell({
                   <button
                     type="button"
                     onClick={() => setSleepFilterShort((v) => !v)}
-                    className="min-h-[32px] px-3 rounded-full text-xs font-medium border"
+                    className="min-h-[30px] px-3 rounded-full text-xs font-medium border"
                     style={{
                       borderColor: sleepFilterShort ? "var(--hebb-amber)" : "var(--hebb-border)",
                       color: sleepFilterShort ? "var(--hebb-amber)" : "var(--hebb-ink-secondary)",
@@ -1004,9 +1393,12 @@ export function HebbDemoShell({
                     {sleepFilterShort ? "Under 6h sleep" : "Filter <6h sleep"}
                   </button>
                 </div>
-                <div className="flex items-end gap-[2px] h-16">
-                  {hourlyBins.bins.map((cnt, h) => {
-                    const pct = Math.max(cnt > 0 ? 20 : 6, (cnt / hourlyBins.max) * 100);
+                <div className="flex items-end gap-[2px] h-14">
+                  {insightsAnalytics.bins.map((cnt, h) => {
+                    const pct = Math.max(
+                      cnt > 0 ? 22 : 6,
+                      (cnt / insightsAnalytics.maxBin) * 100
+                    );
                     return (
                       <div key={h} className="flex-1 h-full flex items-end">
                         <div
@@ -1026,7 +1418,7 @@ export function HebbDemoShell({
                   })}
                 </div>
                 <div
-                  className="flex justify-between text-xs tabular-nums"
+                  className="flex justify-between text-[11px] tabular-nums"
                   style={{ color: "var(--hebb-ink-tertiary)" }}
                 >
                   <span>12 AM</span>
@@ -1037,18 +1429,55 @@ export function HebbDemoShell({
                 </div>
               </section>
 
-              {/* 2D Copperplate Brain Atlas */}
-              <BrainAtlasSvg
-                onOpenStudy={(id) => {
-                  setResearchTopic("All");
-                  setHighlightedStudyId(id);
-                  setTab("research");
-                }}
-              />
-
-              {/* Non-Clinical Automated Pattern Summary */}
+              {/* Top Triggers Breakdown */}
               <section
-                className="pt-5 border-t space-y-1.5"
+                className="pt-4 border-t space-y-2.5"
+                style={{ borderColor: "var(--hebb-border)" }}
+              >
+                <h2
+                  className="text-base font-semibold tracking-tight"
+                  style={{ fontFamily: "var(--hebb-serif)" }}
+                >
+                  Top triggers
+                </h2>
+                {insightsAnalytics.topTriggers.length > 0 ? (
+                  <div className="space-y-2">
+                    {insightsAnalytics.topTriggers.map(([name, count]) => {
+                      const pct = Math.round((count / insightsAnalytics.maxTrigger) * 100);
+                      return (
+                        <div key={name} className="space-y-1 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium">{name}</span>
+                            <span
+                              className="tabular-nums"
+                              style={{ color: "var(--hebb-ink-secondary)" }}
+                            >
+                              {count}
+                            </span>
+                          </div>
+                          <div
+                            className="h-1.5 w-full rounded-full overflow-hidden"
+                            style={{ backgroundColor: "var(--hebb-surface-recessed)" }}
+                          >
+                            <div
+                              className="h-full rounded-full"
+                              style={{ width: `${pct}%`, backgroundColor: "var(--hebb-slate)" }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
+                    No triggers tagged for {activeHabit.name} yet.
+                  </p>
+                )}
+              </section>
+
+              {/* Dynamic Per-Addiction Weekly Summary */}
+              <section
+                className="pt-4 border-t space-y-1.5"
                 style={{ borderColor: "var(--hebb-border)" }}
               >
                 <div className="flex items-center justify-between">
@@ -1059,264 +1488,36 @@ export function HebbDemoShell({
                     Weekly summary
                   </h3>
                   <span className="text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
-                    Plus
+                    {isPlusSubscribed ? "Active" : "Plus"}
                   </span>
                 </div>
                 <p className="text-xs leading-relaxed" style={{ color: "var(--hebb-ink-secondary)" }}>
-                  Over the past 4 weeks, entries clustered between 10 PM and 1 AM on nights following under 6 hours of sleep. Two early pauses reduced severity compared to earlier cycles.
+                  {insightsAnalytics.summaryText}
                 </p>
-                <p className="text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
+                <p className="text-[11px]" style={{ color: "var(--hebb-ink-tertiary)" }}>
                   Automated timing note · non-clinical
                 </p>
               </section>
             </div>
           )}
 
-          {/* ==================== TAB 3: BLOCKER ==================== */}
-          {tab === "blocker" && (
-            <div className="px-5 pt-5 pb-6 space-y-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h1
-                    className="text-2xl font-semibold tracking-tight"
-                    style={{ fontFamily: "var(--hebb-serif)" }}
-                  >
-                    Blocker
-                  </h1>
-                  <p className="text-xs mt-0.5" style={{ color: "var(--hebb-green)" }}>
-                    Active{strictLockHours ? ` · locked ${strictLockHours}h` : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setShieldPreviewOpen(true)}
-                    className="min-h-[38px] px-3 rounded-full border text-xs font-medium whitespace-nowrap"
-                    style={{ borderColor: "var(--hebb-slate)", color: "var(--hebb-slate)" }}
-                  >
-                    Preview shield
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSosOpen(true)}
-                    className="min-h-[38px] px-3.5 rounded-full border text-xs font-semibold shrink-0"
-                    style={{ borderColor: "var(--hebb-red)", color: "var(--hebb-red)" }}
-                  >
-                    SOS
-                  </button>
-                </div>
-              </div>
-
-              {/* Clean Hairline Rows (Zero Card Soup) */}
-              <div className="divide-y border-y" style={{ borderColor: "var(--hebb-border)" }}>
-                <div className="py-3.5 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-medium">Adult content filter</div>
-                    <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                      Free · Apple Screen Time automatic filter
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={Boolean(strictLockHours)}
-                    onClick={() => setAdultAuto((v) => !v)}
-                    className="min-h-[36px] px-3.5 rounded-full text-xs font-medium border disabled:opacity-50"
-                    style={{
-                      borderColor: adultAuto ? "var(--hebb-green)" : "var(--hebb-border)",
-                      color: adultAuto ? "var(--hebb-green)" : "var(--hebb-ink-secondary)",
-                    }}
-                  >
-                    {adultAuto ? "On" : "Off"}
-                  </button>
-                </div>
-
-                <div className="py-3.5 space-y-2.5" style={{ borderColor: "var(--hebb-border)" }}>
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-medium">Gambling sites (Top 35)</div>
-                      <button
-                        type="button"
-                        onClick={() => setShowGamblingList((v) => !v)}
-                        className="text-xs underline underline-offset-2"
-                        style={{ color: "var(--hebb-slate)" }}
-                      >
-                        {showGamblingList ? "Hide list" : "View all 35 domains"}
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={Boolean(strictLockHours)}
-                      onClick={() => setGamblingOn((v) => !v)}
-                      className="min-h-[36px] px-3.5 rounded-full text-xs font-medium border disabled:opacity-50"
-                      style={{
-                        borderColor: gamblingOn ? "var(--hebb-green)" : "var(--hebb-border)",
-                        color: gamblingOn ? "var(--hebb-green)" : "var(--hebb-ink-secondary)",
-                      }}
-                    >
-                      {gamblingOn ? "On" : "Off"}
-                    </button>
-                  </div>
-                  {showGamblingList && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {TOP_35_GAMBLING_DOMAINS.map((d) => (
-                        <span
-                          key={d}
-                          className="px-2.5 py-1 rounded-full text-xs"
-                          style={{
-                            backgroundColor: "var(--hebb-surface-recessed)",
-                            color: "var(--hebb-ink-secondary)",
-                          }}
-                        >
-                          {d}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="py-3.5 flex items-center justify-between gap-3" style={{ borderColor: "var(--hebb-border)" }}>
-                  <div>
-                    <div className="text-sm font-medium">Bedtime lockout</div>
-                    <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                      11:00 PM – 6:00 AM nightly
-                    </div>
-                  </div>
-                  <span className="text-xs font-medium" style={{ color: "var(--hebb-green)" }}>
-                    Armed
-                  </span>
-                </div>
-
-                <div className="py-3.5 flex items-center justify-between gap-3" style={{ borderColor: "var(--hebb-border)" }}>
-                  <div>
-                    <div className="text-sm font-medium">Strict lock-in</div>
-                    <div className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                      Prevents turning filters off early
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const prev = strictLockHours;
-                      const next = prev ? null : 24;
-                      setStrictLockHours(next);
-                      showToast(
-                        next ? "24h lock active (demo)" : "Lock turned off",
-                        () => setStrictLockHours(prev)
-                      );
-                    }}
-                    className="min-h-[36px] px-3.5 rounded-full text-xs font-medium border"
-                    style={{
-                      borderColor: strictLockHours ? "var(--hebb-amber)" : "var(--hebb-border)",
-                      color: strictLockHours ? "var(--hebb-amber)" : "var(--hebb-ink)",
-                    }}
-                  >
-                    {strictLockHours ? "Locked 24h" : "Lock 24h"}
-                  </button>
-                </div>
-              </div>
-
-              {/* Custom Domains */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
-                  <span>Custom blocked sites</span>
-                  <span className="tabular-nums">{customDomains.length} / 10 free</span>
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    value={newDomain}
-                    onChange={(e) => setNewDomain(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") addCustomDomain();
-                    }}
-                    placeholder="add-site.com"
-                    className="flex-1 min-h-[42px] px-3.5 rounded-full border text-xs focus:outline-none"
-                    style={{
-                      borderColor: "var(--hebb-border)",
-                      backgroundColor: "var(--hebb-surface-elevated)",
-                      color: "var(--hebb-ink)",
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={addCustomDomain}
-                    className="min-h-[42px] px-4 rounded-full text-xs font-semibold"
-                    style={{ backgroundColor: "var(--hebb-ink)", color: "var(--hebb-surface-elevated)" }}
-                  >
-                    Add
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {customDomains.map((d) => (
-                    <span
-                      key={d}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs"
-                      style={{ backgroundColor: "var(--hebb-surface-recessed)" }}
-                    >
-                      {d}
-                      {!strictLockHours && (
-                        <button
-                          type="button"
-                          onClick={() => removeCustomDomain(d)}
-                          className="opacity-70 hover:opacity-100"
-                          aria-label={`Remove ${d}`}
-                        >
-                          ×
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {/* Optional Plus Network Controls */}
-              <div className="pt-3 border-t divide-y" style={{ borderColor: "var(--hebb-border)" }}>
-                <div className="py-3 flex items-center justify-between text-xs">
-                  <div>
-                    <div className="text-sm font-medium">Encrypted DNS</div>
-                    <div style={{ color: "var(--hebb-ink-secondary)" }}>
-                      Blocks across private browsers &amp; desktop
-                    </div>
-                  </div>
-                  <span style={{ color: "var(--hebb-ink-tertiary)" }}>Plus</span>
-                </div>
-                <div className="py-3 flex items-center justify-between text-xs" style={{ borderColor: "var(--hebb-border)" }}>
-                  <div>
-                    <div className="text-sm font-medium">Partner unlock</div>
-                    <div style={{ color: "var(--hebb-ink-secondary)" }}>
-                      Trusted email confirm · 48h safety release
-                    </div>
-                  </div>
-                  <span style={{ color: "var(--hebb-ink-tertiary)" }}>Plus</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ==================== TAB 4: RESEARCH ==================== */}
+          {/* ==================== TAB 3: RESEARCH (WITH BRAIN ANATOMY ATLAS) ==================== */}
           {tab === "research" && (
-            <div className="px-5 pt-5 pb-6 space-y-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h1
-                    className="text-2xl font-semibold tracking-tight"
-                    style={{ fontFamily: "var(--hebb-serif)" }}
-                  >
-                    Research
-                  </h1>
-                  <p className="text-xs mt-0.5" style={{ color: "var(--hebb-ink-secondary)" }}>
-                    Peer-reviewed studies behind every feature
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSosOpen(true)}
-                  className="min-h-[38px] px-3.5 rounded-full border text-xs font-semibold shrink-0"
-                  style={{ borderColor: "var(--hebb-red)", color: "var(--hebb-red)" }}
-                >
-                  SOS
-                </button>
-              </div>
+            <div className="px-5 pt-4 pb-6 space-y-5">
+              <p className="text-xs" style={{ color: "var(--hebb-ink-secondary)" }}>
+                {activeHabit.name} · {habitScopedStudies.length} peer-reviewed studies
+              </p>
 
+              {/* Mid-Sagittal Brain Anatomy & Circuits Atlas */}
+              <BrainAtlasSvg
+                habit={activeHabit}
+                onOpenStudy={(id) => {
+                  setResearchTopic("All");
+                  setHighlightedStudyId(id);
+                }}
+              />
+
+              {/* Topic Filters */}
               <div className="flex flex-wrap gap-1.5">
                 {(["All", "Urges", "Sleep", "Habits", "Ethics"] as const).map((tp) => {
                   const active = researchTopic === tp;
@@ -1328,7 +1529,7 @@ export function HebbDemoShell({
                         setResearchTopic(tp);
                         setHighlightedStudyId(null);
                       }}
-                      className="min-h-[36px] px-3.5 rounded-full border text-xs font-medium"
+                      className="min-h-[34px] px-3.5 rounded-full border text-xs font-medium"
                       style={{
                         borderColor: active ? "var(--hebb-ink)" : "var(--hebb-border)",
                         backgroundColor: active ? "var(--hebb-ink)" : "transparent",
@@ -1341,12 +1542,14 @@ export function HebbDemoShell({
                 })}
               </div>
 
+              {/* Study Cards */}
               <div className="divide-y border-t" style={{ borderColor: "var(--hebb-border)" }}>
                 {filteredStudies.map((s) => {
                   const hl = highlightedStudyId === s.id;
                   return (
                     <article
                       key={s.id}
+                      id={`study-${s.id}`}
                       className="py-4 space-y-1.5 transition-colors"
                       style={{
                         borderColor: "var(--hebb-border)",
@@ -1358,7 +1561,10 @@ export function HebbDemoShell({
                         borderRadius: hl ? "12px" : 0,
                       }}
                     >
-                      <div className="flex items-center justify-between gap-2 text-xs" style={{ color: "var(--hebb-ink-tertiary)" }}>
+                      <div
+                        className="flex items-center justify-between gap-2 text-xs"
+                        style={{ color: "var(--hebb-ink-tertiary)" }}
+                      >
                         <span>{s.topic}</span>
                         <span className="tabular-nums">{s.identifier}</span>
                       </div>
@@ -1388,7 +1594,7 @@ export function HebbDemoShell({
           )}
         </main>
 
-        {/* Floating Undo Toast (UX Principle 5: User Control) */}
+        {/* Floating Undo Toast */}
         {undoState && (
           <div className="px-4 pb-2 pt-1 shrink-0 z-30">
             <div
@@ -1417,7 +1623,7 @@ export function HebbDemoShell({
           </div>
         )}
 
-        {/* Pinned Bottom Navigation Bar + Clear + Log Action (NEVER clips!) */}
+        {/* Pinned 3-Tab Bottom Navigation Bar + Clear + Log Action */}
         <footer
           className="shrink-0 border-t px-3 py-2 flex items-center gap-2 z-20"
           style={{
@@ -1426,14 +1632,13 @@ export function HebbDemoShell({
           }}
         >
           <nav
-            className="flex-1 grid grid-cols-4 gap-0.5"
+            className="flex-1 grid grid-cols-3 gap-0.5"
             aria-label="Primary navigation"
           >
             {(
               [
                 ["home", "Home", Home],
-                ["insights", "Insights", LineChart],
-                ["blocker", "Blocker", Shield],
+                ["insights", "Insights", BarChart3],
                 ["research", "Research", BookOpen],
               ] as const
             ).map(([id, label, Icon]) => {
@@ -1443,7 +1648,7 @@ export function HebbDemoShell({
                   key={id}
                   type="button"
                   onClick={() => setTab(id)}
-                  className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors"
+                  className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
                   style={{
                     color: active ? "var(--hebb-green)" : "var(--hebb-ink-secondary)",
                     fontWeight: active ? 600 : 400,
@@ -1459,7 +1664,7 @@ export function HebbDemoShell({
           <button
             type="button"
             onClick={() => setLogOpen(true)}
-            className="min-h-[44px] px-4 rounded-full shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold transition-transform active:scale-95"
+            className="min-h-[44px] px-4 rounded-full shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/60"
             style={{
               backgroundColor: "var(--hebb-green)",
               color: "var(--hebb-surface-elevated)",
@@ -1491,6 +1696,15 @@ export function HebbDemoShell({
           onClose={() => setSosOpen(false)}
           onUrgePassed={handleUrgePassed}
         />
+        <HabitProtectionSheet
+          open={protectionOpen}
+          habit={activeHabit}
+          config={activeProtection}
+          isPlus={isPlusSubscribed}
+          onUpdateConfig={handleUpdateProtection}
+          onPreviewShield={() => setShieldPreviewOpen(true)}
+          onClose={() => setProtectionOpen(false)}
+        />
         <WeeklyReviewSheet
           open={reviewOpen}
           habit={activeHabit}
@@ -1513,16 +1727,25 @@ export function HebbDemoShell({
             });
           }}
         />
-        <StyleSheet
-          open={styleOpen}
+        <SettingsSheet
+          open={settingsOpen}
           artwork={artwork}
           theme={theme}
           habit={activeHabit}
           scenario={scenario}
           hasLiveData={Boolean(sourceIncidents && sourceIncidents.length > 0)}
           useLiveData={useLiveData}
+          isPlusSubscribed={isPlusSubscribed}
+          reviewsCompleted={reviewsCompleted}
           onSelectArtwork={setArtwork}
           onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+          onUpdateRolloverHour={(hour) =>
+            setHabits((prev) =>
+              prev.map((h) =>
+                h.id === activeHabit.id ? { ...h, wakeRolloverHour: hour } : h
+              )
+            )
+          }
           onUpdateLabels={(customBandLabels) =>
             setHabits((prev) =>
               prev.map((h) =>
@@ -1530,17 +1753,39 @@ export function HebbDemoShell({
               )
             )
           }
+          onTogglePlus={() => {
+            const prev = isPlusSubscribed;
+            setIsPlusSubscribed(!prev);
+            showToast(
+              !prev ? "Hebb Plus trial started (demo)" : "Hebb Plus canceled (demo)",
+              () => setIsPlusSubscribed(prev)
+            );
+          }}
+          onRestorePurchases={() => showToast("No prior purchases found (demo)")}
+          onExportData={handleExportData}
+          onDeleteAccount={handleDeleteAccount}
           onSelectScenario={applyScenario}
           onToggleLiveData={() => setUseLiveData((v) => !v)}
           onOpenOnboarding={() => setOnboardingOpen(true)}
           onSwitchToClassic={onSwitchToClassic}
-          onClose={() => setStyleOpen(false)}
+          onClose={() => setSettingsOpen(false)}
         />
         <OnboardingSheet
           open={onboardingOpen}
           onClose={() => setOnboardingOpen(false)}
-          onSelectHabit={(id) => {
-            setActiveHabitId(id);
+          onComplete={({ habitId, rolloverHour, startPlus }) => {
+            setActiveHabitId(habitId);
+            setHabits((prev) =>
+              prev.map((h) =>
+                h.id === habitId ? { ...h, wakeRolloverHour: rolloverHour } : h
+              )
+            );
+            if (startPlus) {
+              setIsPlusSubscribed(true);
+              showToast("Setup complete · Plus trial active (demo)");
+            } else {
+              showToast("Setup complete");
+            }
             setTab("home");
           }}
         />

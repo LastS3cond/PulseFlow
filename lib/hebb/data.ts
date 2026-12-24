@@ -303,6 +303,7 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "Pre-launch breathing pauses cut impulsive target app openings by 57% in the field.",
     mapping: "OS-level Shield overlay friction handing directly into the breathing sheet.",
+    habitIds: ["pornography", "gambling"],
   },
   {
     id: "demos2016",
@@ -342,6 +343,7 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "Ventral striatum fires strongly to predictive cues before consumption occurs.",
     mapping: "Automatic adult content filtering and Screen Time interception before sites load.",
+    habitIds: ["pornography"],
   },
   {
     id: "kaplan1995",
@@ -368,6 +370,7 @@ export const RESEARCH_STUDIES: ResearchStudy[] = [
     finding:
       "0 out of 170 commercial pornography recovery apps cited peer-reviewed clinical science.",
     mapping: "Every mechanism links openly to PubMed/DOI citations inside Research.",
+    habitIds: ["pornography"],
   },
 ];
 
@@ -380,7 +383,7 @@ export const BRAIN_REGIONS: BrainRegion[] = [
       "Top-down executive braking that weighs long-term goals over immediate impulses. Sleep below 6 hours noticeably degrades its Go/No-Go stopping power.",
     studyId: "demos2016",
     studyCite: "Demos et al., 2016 · PMID: 27267950",
-    pathD: "M 54 112 C 62 66, 118 40, 178 44 C 188 60, 178 82, 154 90 C 122 92, 92 104, 72 126 Z",
+    pathD: "M 66 96 C 74 56, 122 36, 182 40 C 188 54, 178 68, 152 74 C 122 78, 98 88, 86 104 Z",
   },
   {
     id: "ofc",
@@ -390,7 +393,7 @@ export const BRAIN_REGIONS: BrainRegion[] = [
       "Recalibrates reward value over time without harsh self-blame. Non-punitive tracking helps the OFC learn from slips rather than spiraling into all-or-nothing binges.",
     studyId: "marlatt2004",
     studyCite: "Witkiewitz & Marlatt, 2004 · PMID: 15149263",
-    pathD: "M 48 134 C 52 118, 70 118, 102 122 C 110 136, 98 156, 72 158 C 56 156, 46 146, 48 134 Z",
+    pathD: "M 62 114 C 72 108, 88 112, 110 118 C 116 132, 106 146, 86 148 C 70 146, 60 132, 62 114 Z",
   },
   {
     id: "dorsal_striatum",
@@ -400,7 +403,7 @@ export const BRAIN_REGIONS: BrainRegion[] = [
       "Automates repeated habit loops into thick low-effort pathways. Consistent clean days and cue friction weaken this groove gradually toward a quiet memory.",
     studyId: "silverman2023",
     studyCite: "Silverman & Barasch, 2023 · JCR",
-    pathD: "M 134 96 C 158 84, 194 90, 206 112 C 194 128, 166 130, 138 118 Z",
+    pathD: "M 124 94 C 148 80, 188 82, 204 102 C 194 118, 166 122, 134 112 Z",
   },
   {
     id: "ventral_striatum",
@@ -410,7 +413,7 @@ export const BRAIN_REGIONS: BrainRegion[] = [
       "Fires aggressively in anticipation of predictive cues long before consumption starts. Blocking adult and gambling domains interrupts this loop before anticipation peaks.",
     studyId: "gola2017",
     studyCite: "Gola et al., 2017 · PMID: 28409565",
-    pathD: "M 116 124 C 134 120, 152 128, 150 148 C 136 156, 118 152, 110 138 Z",
+    pathD: "M 114 116 C 128 110, 148 116, 148 134 C 138 144, 118 142, 112 128 Z",
   },
   {
     id: "amygdala",
@@ -420,6 +423,6 @@ export const BRAIN_REGIONS: BrainRegion[] = [
       "Drives acute withdrawal distress, restlessness, and panic urges during stress spikes. Cyclic physiological sighing calms autonomic arousal directly.",
     studyId: "balban2023",
     studyCite: "Balban et al., 2023 · PMID: 36630953",
-    pathD: "M 156 138 C 174 130, 198 136, 196 158 C 180 170, 160 166, 152 152 Z",
+    pathD: "M 156 128 C 172 122, 194 128, 194 146 C 180 158, 160 156, 152 142 Z",
   },
 ];

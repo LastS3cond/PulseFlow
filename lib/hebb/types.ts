@@ -92,6 +92,7 @@ export interface ResearchStudy {
   topic: "Urges" | "Sleep" | "Habits" | "Ethics";
   finding: string;
   mapping: string;
+  habitIds?: string[];
 }
 
 export interface BrainRegion {

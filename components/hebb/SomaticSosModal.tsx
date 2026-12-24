@@ -249,12 +249,16 @@ export function SomaticSosModal({
           </button>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
-            {[
-              ["988 Lifeline", "tel:988"],
-              ["1-800-MY-RESET", "tel:18006973738"],
-              ["SAMHSA 662-4357", "tel:18006624357"],
-              ["1-800-QUIT-NOW", "tel:18007848669"],
-            ].map(([label, href]) => (
+            {(
+              [
+                ["988 Lifeline", "tel:988"],
+                habit.id === "gambling"
+                  ? ["1-800-MY-RESET", "tel:18006973738"]
+                  : habit.id === "nicotine"
+                  ? ["1-800-QUIT-NOW", "tel:18007848669"]
+                  : ["SAMHSA 662-4357", "tel:18006624357"],
+              ] as const
+            ).map(([label, href]) => (
               <a
                 key={label}
                 href={href}
@@ -271,7 +275,7 @@ export function SomaticSosModal({
             ))}
           </div>
 
-          <p className="text-center text-xs" style={{ color: "#768188" }}>
+          <p className="text-center text-xs" style={{ color: "#8C979E" }}>
             Always free — never behind a paywall
           </p>
         </div>

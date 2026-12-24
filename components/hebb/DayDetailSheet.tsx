@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { formatReadableDate } from "@/lib/hebb/engine";
 import type { Band, HabitTrack, HebbDayRecord } from "@/lib/hebb/types";
 import {
@@ -32,6 +32,15 @@ export function DayDetailSheet({
   const [revealStep, setRevealStep] = useState<0 | 1 | 2>(0);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [pendingSlipBand, setPendingSlipBand] = useState<Band | null>(null);
+
+  useEffect(() => {
+    setRevealStep(0);
+    setEditingNote(false);
+    setConfirmingReset(false);
+    setPendingSlipBand(null);
+  }, [record?.logicalDate]);
 
   if (!record) return null;
 
@@ -57,6 +66,13 @@ export function DayDetailSheet({
   ];
 
   const handleBandChange = (nextBand: Band) => {
+    const currentlyNonSlip = record.band === "clean" || record.band === "amber";
+    const targetSlip = nextBand === "red" || nextBand === "red_plus";
+    if (currentlyNonSlip && targetSlip) {
+      setPendingSlipBand(nextBand);
+      return;
+    }
+    setPendingSlipBand(null);
     onUpdateDay({
       ...record,
       band: nextBand,
@@ -81,6 +97,7 @@ export function DayDetailSheet({
       onClick={() => {
         setRevealStep(0);
         setEditingNote(false);
+        setPendingSlipBand(null);
         onClose();
       }}
     >
@@ -115,6 +132,7 @@ export function DayDetailSheet({
             onClick={() => {
               setRevealStep(0);
               setEditingNote(false);
+              setPendingSlipBand(null);
               onClose();
             }}
             className="w-10 h-10 rounded-full flex items-center justify-center border shrink-0"
@@ -133,15 +151,18 @@ export function DayDetailSheet({
           <div className="text-xs font-medium" style={{ color: "var(--hebb-ink-secondary)" }}>
             Day status
           </div>
-          <div className={`grid gap-2 ${habit.bandCount === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
-            {bands.map(({ id, label, color, Icon }) => {
+          <div className="grid grid-cols-2 gap-2">
+            {bands.map(({ id, label, color, Icon }, idx) => {
               const active = record.band === id;
+              const spanLast = habit.bandCount === 3 && idx === 2;
               return (
                 <button
                   key={id}
                   type="button"
                   onClick={() => handleBandChange(id)}
-                  className="min-h-[44px] px-3 rounded-xl border flex items-center gap-2 text-xs font-medium transition-colors"
+                  className={`min-h-[44px] px-3 rounded-xl border flex items-center gap-2 text-xs font-medium transition-colors ${
+                    spanLast ? "col-span-2" : ""
+                  }`}
                   style={{
                     borderColor: active ? color : "var(--hebb-border)",
                     backgroundColor: active ? "var(--hebb-surface-recessed)" : "transparent",
@@ -150,11 +171,49 @@ export function DayDetailSheet({
                   }}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{label}</span>
+                  <span>{label}</span>
                 </button>
               );
             })}
           </div>
+
+          {pendingSlipBand && (
+            <div
+              className="rounded-xl border p-3 space-y-2 text-xs"
+              style={{
+                borderColor: "var(--hebb-red)",
+                backgroundColor: "var(--hebb-surface-recessed)",
+              }}
+            >
+              <p style={{ color: "var(--hebb-ink)" }}>
+                Mark this day as <strong>{habit.customBandLabels[pendingSlipBand]}</strong>?
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingSlipBand(null)}
+                  className="flex-1 min-h-[38px] rounded-full border font-medium"
+                  style={{ borderColor: "var(--hebb-border)", color: "var(--hebb-ink)" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateDay({ ...record, band: pendingSlipBand });
+                    setPendingSlipBand(null);
+                  }}
+                  className="flex-1 min-h-[38px] rounded-full font-semibold"
+                  style={{
+                    backgroundColor: "var(--hebb-red)",
+                    color: "var(--hebb-surface-elevated)",
+                  }}
+                >
+                  Confirm
+                </button>
+              </div>
+            </div>
+          )}
 
           {record.band !== "clean" && (
             <button
@@ -324,21 +383,59 @@ export function DayDetailSheet({
           )}
         </div>
 
-        {/* Reset day to baseline */}
+        {/* Reset day to baseline (with deliberate 2-step error friction) */}
         {record.band !== "clean" && (
-          <div className="pt-2 flex justify-end">
-            <button
-              type="button"
-              onClick={() => {
-                onClearDay(record.logicalDate);
-                onClose();
-              }}
-              className="inline-flex items-center gap-1.5 text-xs underline underline-offset-2"
-              style={{ color: "var(--hebb-ink-tertiary)" }}
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Reset day to clear
-            </button>
+          <div className="pt-2">
+            {!confirmingReset ? (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setConfirmingReset(true)}
+                  className="inline-flex items-center gap-1.5 text-xs underline underline-offset-2"
+                  style={{ color: "var(--hebb-ink-tertiary)" }}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset day to clear
+                </button>
+              </div>
+            ) : (
+              <div
+                className="rounded-xl border p-3 space-y-2 text-xs"
+                style={{
+                  borderColor: "var(--hebb-amber)",
+                  backgroundColor: "var(--hebb-surface-recessed)",
+                }}
+              >
+                <p style={{ color: "var(--hebb-ink)" }}>
+                  Reset this day to clear?
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingReset(false)}
+                    className="flex-1 min-h-[38px] rounded-full border font-medium"
+                    style={{ borderColor: "var(--hebb-border)", color: "var(--hebb-ink)" }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmingReset(false);
+                      onClearDay(record.logicalDate);
+                      onClose();
+                    }}
+                    className="flex-1 min-h-[38px] rounded-full font-semibold"
+                    style={{
+                      backgroundColor: "var(--hebb-amber)",
+                      color: "var(--hebb-surface-elevated)",
+                    }}
+                  >
+                    Confirm reset
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
