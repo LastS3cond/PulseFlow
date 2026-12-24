@@ -475,10 +475,44 @@ function renderValleyPath(
   }
 }
 
+function cPoint(
+  p0x: number, p0y: number,
+  cp1x: number, cp1y: number,
+  cp2x: number, cp2y: number,
+  p1x: number, p1y: number,
+  t: number
+): [number, number] {
+  const m = 1 - t;
+  return [
+    m * m * m * p0x + 3 * m * m * t * cp1x + 3 * m * t * t * cp2x + t * t * t * p1x,
+    m * m * m * p0y + 3 * m * m * t * cp1y + 3 * m * t * t * cp2y + t * t * t * p1y,
+  ];
+}
+
+function cTangent(
+  p0x: number, p0y: number,
+  cp1x: number, cp1y: number,
+  cp2x: number, cp2y: number,
+  p1x: number, p1y: number,
+  t: number
+): [number, number] {
+  const m = 1 - t;
+  const dx =
+    3 * m * m * (cp1x - p0x) +
+    6 * m * t * (cp2x - cp1x) +
+    3 * t * t * (p1x - cp2x);
+  const dy =
+    3 * m * m * (cp1y - p0y) +
+    6 * m * t * (cp2y - cp1y) +
+    3 * t * t * (p1y - cp2y);
+  const len = Math.hypot(dx, dy) || 1;
+  return [dx / len, dy / len];
+}
+
 /**
- * Overhauled Coastal Rail: true open stone arch viaduct over shimmering sea,
- * perpendicular mathematically-aligned wooden ties, soft meadow moss, and
- * gleaming rails running cleanly off the right headland edge.
+ * Overhauled Coastal Rail: true open 5-arch stone viaduct over shimmering sea,
+ * left headland supporting the bridge abutment, and a C1-smooth mainline track
+ * sweeping up the embankment directly onto the flat viaduct parapet deck.
  */
 function renderCoastalRail(
   ctx: CanvasRenderingContext2D,
@@ -555,15 +589,15 @@ function renderCoastalRail(
     ctx.stroke();
   }
 
-  // 3. True Multi-Arch Stone Viaduct spanning cleanly over the open bay!
-  const vStartX = w * 0.34;
+  // 3. True Multi-Arch Stone Viaduct spanning cleanly over the open bay
+  const vStartX = w * 0.42;
   const vTopY = horizonY + 26;
   const vDeckH = 6;
   const vPierBottom = seaBottomY + 8;
   const archCount = 5;
   const spanW = (w + 18 - vStartX) / archCount;
 
-  // Draw stone body with true punched-out semi-circular arches via evenodd fill!
+  // Punched-out semi-circular arches via evenodd fill so shimmering water shows through!
   ctx.save();
   ctx.beginPath();
   ctx.rect(vStartX, vTopY, w + 24 - vStartX, vPierBottom - vTopY);
@@ -582,7 +616,7 @@ function renderCoastalRail(
 
   // Crisp parapet rim highlight & subtle inner arch shadow lines
   ctx.fillStyle = isDark ? "#3A4B54" : "#DED7C8";
-  ctx.fillRect(vStartX, vTopY - 2, w + 24 - vStartX, 4);
+  ctx.fillRect(vStartX, vTopY - 2, w + 24 - vStartX, 5);
   ctx.strokeStyle = isDark ? "#1B262C" : "#9E9584";
   ctx.lineWidth = 1.2;
   for (let i = 0; i < archCount; i++) {
@@ -595,20 +629,22 @@ function renderCoastalRail(
   }
   ctx.restore();
 
-  // 4. Foreground grassy peninsula on left sloping down cleanly below the viaduct arches!
-  const land = ctx.createLinearGradient(0, horizonY + 54, 0, h);
+  // 4. Left grassy headland meeting the left stone viaduct abutment cleanly
+  const land = ctx.createLinearGradient(0, vTopY + 2, 0, h);
   if (isDark) {
     land.addColorStop(0, "#1D322D");
-    land.addColorStop(0.5, "#172521");
+    land.addColorStop(0.55, "#172521");
     land.addColorStop(1, "#12161A");
   } else {
     land.addColorStop(0, "#7E9A7D");
-    land.addColorStop(0.5, "#9BA98B");
+    land.addColorStop(0.55, "#9BA98B");
     land.addColorStop(1, "#E8E2D2");
   }
   ctx.beginPath();
-  ctx.moveTo(0, horizonY + 54);
-  ctx.quadraticCurveTo(w * 0.36, horizonY + 62, w * 0.64, seaBottomY + 14);
+  ctx.moveTo(0, horizonY + 34);
+  ctx.quadraticCurveTo(w * 0.24, horizonY + 24, vStartX + 2, vTopY + 2);
+  ctx.lineTo(vStartX + 2, vTopY + 22);
+  ctx.quadraticCurveTo(vStartX + 4, seaBottomY - 6, vStartX + 12, seaBottomY + 8);
   ctx.lineTo(w, seaBottomY + 8);
   ctx.lineTo(w, h);
   ctx.lineTo(0, h);
@@ -616,24 +652,33 @@ function renderCoastalRail(
   ctx.fillStyle = land;
   ctx.fill();
 
-  // Coastal cypress accents along left embankment
+  // Soft shoreline shadow along the headland drop-off
+  ctx.strokeStyle = isDark ? "rgba(12, 20, 18, 0.45)" : "rgba(62, 86, 68, 0.24)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(vStartX + 2, vTopY + 2);
+  ctx.lineTo(vStartX + 2, vTopY + 22);
+  ctx.quadraticCurveTo(vStartX + 4, seaBottomY - 6, vStartX + 12, seaBottomY + 8);
+  ctx.stroke();
+
+  // Coastal cypress accents along the upper-left grassy headland
   drawPineTree(
-    ctx, w * 0.14, horizonY + 72, 0.72, Math.sin(t * 0.7) * 0.02,
+    ctx, w * 0.09, horizonY + 46, 0.72, Math.sin(t * 0.7) * 0.02,
     isDark ? "#19302C" : "#2E5242", isDark ? "#2E5346" : "#4E7C5E"
   );
   if (normChosen > 0.35) {
     drawPineTree(
-      ctx, w * 0.24, horizonY + 78, 0.56, Math.sin(t * 0.8 + 1) * 0.02,
+      ctx, w * 0.19, horizonY + 48, 0.56, Math.sin(t * 0.8 + 1) * 0.02,
       isDark ? "#19302C" : "#2E5242", isDark ? "#2E5346" : "#4E7C5E"
     );
   }
 
   // 5. Left retired siding rail fading gracefully into mossy grass
-  const forkX = w * 0.44;
-  const forkY = h * 0.86;
+  const forkX = w * 0.30;
+  const forkY = h * 0.85;
   const sidP0: [number, number] = [forkX, h + 10];
-  const sidCP: [number, number] = [w * 0.26, h * 0.70];
-  const sidP1: [number, number] = [-10, horizonY + 64];
+  const sidCP: [number, number] = [w * 0.18, h * 0.70];
+  const sidP1: [number, number] = [-10, horizonY + 54];
 
   ctx.save();
   ctx.globalAlpha = 0.24 + normHabit * 0.62;
@@ -657,7 +702,7 @@ function renderCoastalRail(
   // Soft meadow moss reclaiming the quiet siding
   const reclaimCount = Math.round((1 - normHabit) * 8);
   for (let i = 0; i < reclaimCount; i++) {
-    const u = 0.2 + i * 0.085;
+    const u = 0.22 + i * 0.085;
     const [gx, gy] = qPoint(sidP0[0], sidP0[1], sidCP[0], sidCP[1], sidP1[0], sidP1[1], u);
     drawSoftGrassClump(
       ctx, gx + Math.sin(i * 2.4) * 5, gy, 0.72, Math.sin(t + i) * 0.16,
@@ -665,63 +710,149 @@ function renderCoastalRail(
     );
   }
 
-  // 6. Right Mainline Track extending smoothly onto viaduct & right canvas edge!
+  // 6. C1-smooth Mainline Track: sweeps up the embankment & rides directly on the viaduct deck!
+  const deckY = vTopY - 1;
   const mP0: [number, number] = [forkX, h + 12];
-  const mCP: [number, number] = [w * 0.54, h * 0.64];
-  const mP1: [number, number] = [w + 18, vTopY + 1];
+  const mCP1: [number, number] = [w * 0.30, deckY + 58];
+  const mCP2: [number, number] = [vStartX - 28, deckY];
+  const mP1: [number, number] = [vStartX + 2, deckY];
+  const deckEndX = w + 18;
 
-  // Mathematically aligned wooden sleepers perpendicular to tangent!
-  const ties = 16;
+  type RailSample = { x: number; y: number; tx: number; ty: number; halfGauge: number };
+  const samples: RailSample[] = [];
+  const curveSteps = 24;
+  for (let i = 0; i <= curveSteps; i++) {
+    const u = i / curveSteps;
+    const [x, y] = cPoint(mP0[0], mP0[1], mCP1[0], mCP1[1], mCP2[0], mCP2[1], mP1[0], mP1[1], u);
+    const [tx, ty] = cTangent(mP0[0], mP0[1], mCP1[0], mCP1[1], mCP2[0], mCP2[1], mP1[0], mP1[1], u);
+    samples.push({ x, y, tx, ty, halfGauge: 5.5 * (1 - u * 0.62) });
+  }
+  const deckSteps = 18;
+  for (let i = 1; i <= deckSteps; i++) {
+    const u = i / deckSteps;
+    samples.push({
+      x: mP1[0] + (deckEndX - mP1[0]) * u,
+      y: deckY,
+      tx: 1,
+      ty: 0,
+      halfGauge: 5.5 * 0.38,
+    });
+  }
+
+  // Sleepers: perpendicular along the embankment approach, short perspective ties across the viaduct deck
   ctx.strokeStyle = isDark ? "#3B474F" : "#6D6052";
   ctx.lineCap = "round";
-  for (let i = 0; i < ties; i++) {
-    const u = i / ties;
-    const [px, py] = qPoint(mP0[0], mP0[1], mCP[0], mCP[1], mP1[0], mP1[1], u);
-    const [tx, ty] = qTangent(mP0[0], mP0[1], mCP[0], mCP[1], mP1[0], mP1[1], u);
-    const halfTie = 10.5 * (1 - u * 0.55);
+  for (let i = 0; i < curveSteps; i += 2) {
+    const u = i / curveSteps;
+    const sp = samples[i];
+    const halfTie = 10.5 * (1 - u * 0.56);
     ctx.lineWidth = Math.max(1.4, 3.6 * (1 - u * 0.58));
     ctx.beginPath();
-    ctx.moveTo(px - ty * halfTie, py + tx * halfTie);
-    ctx.lineTo(px + ty * halfTie, py - tx * halfTie);
+    ctx.moveTo(sp.x - sp.ty * halfTie, sp.y + sp.tx * halfTie);
+    ctx.lineTo(sp.x + sp.ty * halfTie, sp.y - sp.tx * halfTie);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1.4;
+  for (let x = mP1[0] + 6; x < deckEndX; x += 14) {
+    ctx.beginPath();
+    ctx.moveTo(x, deckY - 3.2);
+    ctx.lineTo(x, deckY + 2.8);
     ctx.stroke();
   }
 
-  // Twin gleaming parallel steel rails along exact same curve
-  const railGrad = ctx.createLinearGradient(forkX, h, w, vTopY);
+  // Twin gleaming parallel steel rails along the unified curve + viaduct deck
+  const railGrad = ctx.createLinearGradient(forkX, h, w, deckY);
   railGrad.addColorStop(0, isDark ? "#87A597" : "#44544D");
-  railGrad.addColorStop(0.65, isDark ? "#A9C4B4" : "#326B52");
+  railGrad.addColorStop(0.58, isDark ? "#A9C4B4" : "#326B52");
   railGrad.addColorStop(1, isDark ? "#F0D59A" : "#C9A659");
   ctx.strokeStyle = railGrad;
-  for (const offset of [-5.5, 5.5]) {
-    ctx.lineWidth = 2.0 + normChosen * 1.1;
+  for (const sign of [-1, 1]) {
+    ctx.lineWidth = 1.9 + normChosen * 1.05;
     ctx.beginPath();
-    for (let s = 0; s <= 28; s++) {
-      const u = s / 28;
-      const [px, py] = qPoint(mP0[0], mP0[1], mCP[0], mCP[1], mP1[0], mP1[1], u);
-      const [tx, ty] = qTangent(mP0[0], mP0[1], mCP[0], mCP[1], mP1[0], mP1[1], u);
-      const nx = -ty * offset * (1 - u * 0.55);
-      const ny = tx * offset * (1 - u * 0.55);
-      if (s === 0) ctx.moveTo(px + nx, py + ny);
-      else ctx.lineTo(px + nx, py + ny);
+    for (let i = 0; i < samples.length; i++) {
+      const sp = samples[i];
+      const rx = sp.x - sp.ty * sp.halfGauge * sign;
+      const ry = sp.y + sp.tx * sp.halfGauge * sign;
+      if (i === 0) ctx.moveTo(rx, ry);
+      else ctx.lineTo(rx, ry);
     }
     ctx.stroke();
   }
 
-  // Subtle moving sunlight glint along main rail
+  // Subtle moving sunlight glint gliding seamlessly up the curve and across the viaduct
   if (normChosen > 0.12) {
-    const gp = (t * 0.16) % 1;
-    const [gx, gy] = qPoint(mP0[0], mP0[1], mCP[0], mCP[1], mP1[0], mP1[1], gp);
-    const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, 18);
+    const idx = Math.floor(((t * 0.16) % 1) * (samples.length - 1));
+    const gp = samples[idx];
+    const gl = ctx.createRadialGradient(gp.x, gp.y, 0, gp.x, gp.y, 17);
     gl.addColorStop(0, "rgba(244, 224, 165, 0.72)");
     gl.addColorStop(1, "rgba(244, 224, 165, 0)");
     ctx.fillStyle = gl;
     ctx.beginPath();
-    ctx.arc(gx, gy, 18, 0, Math.PI * 2);
+    ctx.arc(gp.x, gp.y, 17, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Quiet switch lantern beside turnout (positioned clear of bottom gradient)
-  drawStoneLantern(ctx, forkX - 30, forkY - 12, 0.86, isDark ? 0.52 : 0.25, isDark);
+  // Quiet switch lantern beside turnout (clear of bottom fade)
+  drawStoneLantern(ctx, forkX - 28, forkY - 12, 0.86, isDark ? 0.52 : 0.25, isDark);
+}
+
+function drawBrainHemisphere(
+  ctx: CanvasRenderingContext2D,
+  sign: -1 | 1,
+  fill: CanvasGradient | string,
+  stroke: string,
+  sulciColor: string
+) {
+  ctx.save();
+  ctx.scale(sign, 1);
+
+  // Outer sculpted cortical lobe (anterior frontal pole -> lateral parietal/temporal -> occipital pole -> fissure)
+  ctx.beginPath();
+  ctx.moveTo(0, -76);
+  ctx.bezierCurveTo(6, -86, 26, -88, 42, -80);
+  ctx.bezierCurveTo(62, -70, 78, -50, 84, -26);
+  // Subtle lateral Sylvian / temporal contour
+  ctx.bezierCurveTo(96, -12, 98, 12, 88, 30);
+  ctx.bezierCurveTo(84, 48, 70, 62, 48, 67);
+  ctx.bezierCurveTo(28, 72, 10, 64, 0, 52);
+  ctx.closePath();
+
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+
+  // Editorial cortical sulci (gyral folds) — subtle hairline curves giving unmistakable brain anatomy
+  ctx.strokeStyle = sulciColor;
+  ctx.lineWidth = 1.05;
+  ctx.lineCap = "round";
+
+  const sulci: Array<[number, number, number, number, number, number, number, number]> = [
+    // Superior frontal gyrus
+    [14, -68, 28, -58, 26, -42, 14, -30],
+    // Middle / inferior frontal sulcus
+    [34, -70, 52, -58, 56, -42, 42, -32],
+    // Precentral curve
+    [16, -24, 38, -22, 62, -26, 74, -14],
+    // Central sulcus (signature oblique ridge)
+    [10, -4, 34, -8, 60, -2, 82, 10],
+    // Postcentral / lateral curve
+    [48, 12, 64, 22, 74, 18, 82, 26],
+    // Parietal fold
+    [16, 18, 34, 22, 46, 36, 56, 48],
+    // Occipital curve
+    [16, 46, 32, 54, 48, 56, 60, 48],
+  ];
+
+  for (const [x0, y0, c1x, c1y, c2x, c2y, x1, y1] of sulci) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x1, y1);
+    ctx.stroke();
+  }
+
+  ctx.restore();
 }
 
 function renderNeuralHorizon(
@@ -730,18 +861,19 @@ function renderNeuralHorizon(
   h: number,
   t: number,
   snap: HebbSnapshot,
-  isDark: boolean
+  isDark: boolean,
+  habitName: string
 ) {
   const normChosen = clamp((snap.chosenPathWeight - 1500) / 8500, 0, 1);
   const normHabit = clamp((snap.habitGrooveWeight - 1200) / 8800, 0, 1);
-  // Positioned lower (0.56) so top nodes have generous breathing room under the floating header!
+  // Positioned cleanly between floating top header pills and feathered bottom horizon
   const cx = w * 0.5;
-  const cy = h * 0.56;
-  const s = Math.min(w / 410, h / 290) * 0.9;
+  const cy = h * 0.49;
+  const s = Math.min(w / 390, h / 270) * 0.82;
 
-  const bg = ctx.createRadialGradient(cx, cy, 12, cx, cy, Math.max(w, h) * 0.75);
+  const bg = ctx.createRadialGradient(cx, cy, 12, cx, cy, Math.max(w, h) * 0.78);
   if (isDark) {
-    bg.addColorStop(0, "#1A262B");
+    bg.addColorStop(0, "#1A252B");
     bg.addColorStop(0.58, "#13191F");
     bg.addColorStop(1, "#0E1216");
   } else {
@@ -756,115 +888,191 @@ function renderNeuralHorizon(
   ctx.translate(cx, cy);
   ctx.scale(s, s);
 
-  // Concentric Leica/Zeiss optical calibration rings
-  ctx.strokeStyle = isDark ? "rgba(180, 200, 206, 0.09)" : "rgba(28, 33, 30, 0.07)";
+  // Concentric optical calibration rings
+  ctx.strokeStyle = isDark ? "rgba(180, 200, 206, 0.08)" : "rgba(28, 33, 30, 0.06)";
   ctx.lineWidth = 1;
-  [66, 102, 138].forEach((r) => {
+  [82, 118, 152].forEach((r) => {
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
   });
 
-  // Sculpted translucent cortical profile
-  ctx.beginPath();
-  ctx.moveTo(-104, 16);
-  ctx.bezierCurveTo(-116, -42, -72, -92, -6, -92);
-  ctx.bezierCurveTo(68, -92, 114, -48, 112, 14);
-  ctx.bezierCurveTo(108, 56, 64, 72, 22, 68);
-  ctx.bezierCurveTo(-24, 74, -88, 68, -104, 16);
-  ctx.closePath();
+  const outlineColor = isDark ? "rgba(220, 228, 224, 0.30)" : "rgba(28, 33, 30, 0.24)";
+  const sulciColor = isDark ? "rgba(218, 230, 226, 0.16)" : "rgba(28, 33, 30, 0.14)";
 
-  const brainFill = ctx.createLinearGradient(0, -90, 0, 70);
-  if (isDark) {
-    brainFill.addColorStop(0, "rgba(84, 184, 138, 0.10)");
-    brainFill.addColorStop(1, "rgba(125, 166, 196, 0.04)");
-  } else {
-    brainFill.addColorStop(0, "rgba(31, 104, 73, 0.07)");
-    brainFill.addColorStop(1, "rgba(51, 84, 109, 0.03)");
+  // Cerebellum peeking beneath posterior occipital poles with subtle horizontal folia
+  for (const sign of [-1, 1] as const) {
+    ctx.save();
+    ctx.scale(sign, 1);
+    ctx.beginPath();
+    ctx.ellipse(24, 62, 26, 17, -0.14, 0, Math.PI * 2);
+    ctx.fillStyle = isDark ? "rgba(125, 166, 196, 0.07)" : "rgba(51, 84, 109, 0.05)";
+    ctx.fill();
+    ctx.strokeStyle = isDark ? "rgba(220, 228, 224, 0.22)" : "rgba(28, 33, 30, 0.18)";
+    ctx.lineWidth = 1.05;
+    ctx.stroke();
+
+    ctx.strokeStyle = sulciColor;
+    ctx.lineWidth = 0.85;
+    for (const fy of [57, 62, 67]) {
+      ctx.beginPath();
+      ctx.moveTo(6, fy - 1);
+      ctx.quadraticCurveTo(24, fy + 2.5, 42, fy - 1.5);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-  ctx.fillStyle = brainFill;
-  ctx.fill();
-  ctx.strokeStyle = isDark ? "rgba(220, 226, 222, 0.25)" : "rgba(28, 33, 30, 0.20)";
-  ctx.lineWidth = 1.25;
-  ctx.stroke();
 
-  const ox = -4;
-  const oy = 56;
+  // Distinct left (habit loop) and right (chosen path) hemisphere fills
+  const leftFill = ctx.createLinearGradient(-90, -80, 0, 70);
+  if (isDark) {
+    leftFill.addColorStop(0, `rgba(223, 156, 72, ${0.06 + normHabit * 0.09})`);
+    leftFill.addColorStop(1, "rgba(125, 166, 196, 0.04)");
+  } else {
+    leftFill.addColorStop(0, `rgba(154, 90, 18, ${0.05 + normHabit * 0.08})`);
+    leftFill.addColorStop(1, "rgba(51, 84, 109, 0.03)");
+  }
+  const rightFill = ctx.createLinearGradient(0, -80, 90, 70);
+  if (isDark) {
+    rightFill.addColorStop(0, `rgba(84, 184, 138, ${0.06 + normChosen * 0.10})`);
+    rightFill.addColorStop(1, "rgba(125, 166, 196, 0.04)");
+  } else {
+    rightFill.addColorStop(0, `rgba(31, 104, 73, ${0.05 + normChosen * 0.09})`);
+    rightFill.addColorStop(1, "rgba(51, 84, 109, 0.03)");
+  }
 
-  // Left habit tract
-  ctx.strokeStyle = isDark
-    ? `rgba(223, 156, 72, ${0.18 + normHabit * 0.58})`
-    : `rgba(154, 90, 18, ${0.18 + normHabit * 0.56})`;
-  ctx.lineWidth = 1.6 + normHabit * 4.2;
-  ctx.lineCap = "round";
+  drawBrainHemisphere(ctx, -1, leftFill, outlineColor, sulciColor);
+  drawBrainHemisphere(ctx, 1, rightFill, outlineColor, sulciColor);
+
+  // Subtle longitudinal fissure depth line along midline
+  ctx.strokeStyle = isDark ? "rgba(10, 14, 18, 0.55)" : "rgba(28, 33, 30, 0.22)";
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(ox, oy);
-  ctx.bezierCurveTo(-24, 18, -72, 8, -74, -26);
+  ctx.moveTo(0, -76);
+  ctx.lineTo(0, 52);
   ctx.stroke();
 
-  // Right chosen axonal fan
-  const tracts = [
-    { cp1x: 16, cp1y: 14, cp2x: 56, cp2y: -10, ex: 72, ey: -46, req: 0 },
-    { cp1x: 8, cp1y: 4, cp2x: 22, cp2y: -44, ex: 30, ey: -70, req: 0.14 },
-    { cp1x: 26, cp1y: 18, cp2x: 76, cp2y: 6, ex: 88, ey: -16, req: 0.28 },
-    { cp1x: 4, cp1y: -8, cp2x: -12, cp2y: -44, ex: -16, ey: -72, req: 0.45 },
-    { cp1x: 20, cp1y: 22, cp2x: 62, cp2y: 32, ex: 78, ey: 18, req: 0.62 },
-    { cp1x: 12, cp1y: -6, cp2x: 44, cp2y: -52, ex: 52, ey: -62, req: 0.78 },
-  ];
-
+  // Midbrain / corpus callosum choice junction
+  const ox = 0;
+  const oy = 32;
   const greenRgb = isDark ? "84, 184, 138" : "31, 104, 73";
+  const amberRgb = isDark ? "223, 156, 72" : "154, 90, 18";
   const goldRgb = isDark ? "242, 208, 138" : "180, 132, 46";
 
-  for (let i = 0; i < tracts.length; i++) {
-    const tr = tracts[i];
-    if (normChosen < tr.req && i > 0) continue;
-    const strength =
-      i === 0 ? Math.max(0.28, normChosen) : clamp((normChosen - tr.req) / 0.22, 0.2, 1);
+  // Symmetric 5-branch cortical tracts per hemisphere
+  const baseTracts = [
+    { cp1x: 22, cp1y: 6, cp2x: 54, cp2y: -20, ex: 68, ey: -44, req: 0 },
+    { cp1x: 12, cp1y: -4, cp2x: 24, cp2y: -36, ex: 32, ey: -66, req: 0.14 },
+    { cp1x: 28, cp1y: 12, cp2x: 62, cp2y: 6, ex: 78, ey: -14, req: 0.28 },
+    { cp1x: 18, cp1y: -12, cp2x: 38, cp2y: -32, ex: 52, ey: -56, req: 0.45 },
+    { cp1x: 24, cp1y: 24, cp2x: 48, cp2y: 30, ex: 64, ey: 18, req: 0.62 },
+  ];
 
-    ctx.strokeStyle = `rgba(${greenRgb}, ${0.14 * strength})`;
-    ctx.lineWidth = 5 + strength * 6;
+  // LEFT HEMISPHERE: Compulsive / Habit loop (always readable, dims gracefully as recovery strengthens)
+  for (let i = 0; i < baseTracts.length; i++) {
+    const tr = baseTracts[i];
+    const strength = clamp(0.30 + normHabit * 0.70 - i * 0.05, 0.22, 1);
+
+    ctx.strokeStyle = `rgba(${amberRgb}, ${0.11 * strength})`;
+    ctx.lineWidth = 4.4 + strength * 4.8;
+    ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(ox, oy);
-    ctx.bezierCurveTo(tr.cp1x, tr.cp1y, tr.cp2x, tr.cp2y, tr.ex, tr.ey);
+    ctx.bezierCurveTo(-tr.cp1x, tr.cp1y, -tr.cp2x, tr.cp2y, -tr.ex, tr.ey);
     ctx.stroke();
 
-    ctx.strokeStyle = `rgba(${greenRgb}, ${0.38 + strength * 0.58})`;
-    ctx.lineWidth = 1.4 + strength * 2.1;
+    ctx.strokeStyle = `rgba(${amberRgb}, ${0.28 + strength * 0.62})`;
+    ctx.lineWidth = 1.2 + strength * 1.9;
     ctx.beginPath();
     ctx.moveTo(ox, oy);
-    ctx.bezierCurveTo(tr.cp1x, tr.cp1y, tr.cp2x, tr.cp2y, tr.ex, tr.ey);
+    ctx.bezierCurveTo(-tr.cp1x, tr.cp1y, -tr.cp2x, tr.cp2y, -tr.ex, tr.ey);
     ctx.stroke();
 
-    if (normChosen > 0.08) {
-      const p = (t * (0.28 + i * 0.03) + i * 0.19) % 1;
-      const omt = 1 - p;
-      const px = omt * omt * omt * ox + 3 * omt * omt * p * tr.cp1x + 3 * omt * p * p * tr.cp2x + p * p * p * tr.ex;
-      const py = omt * omt * omt * oy + 3 * omt * omt * p * tr.cp1y + 3 * omt * p * p * tr.cp2y + p * p * p * tr.ey;
-      const glow = ctx.createRadialGradient(px, py, 0, px, py, 9);
-      glow.addColorStop(0, `rgba(${goldRgb}, ${0.85 * strength})`);
-      glow.addColorStop(1, `rgba(${goldRgb}, 0)`);
+    if (normHabit > 0.18 && i < 3) {
+      const p = (t * (0.20 + i * 0.025) + i * 0.31) % 1;
+      const [px, py] = cPoint(ox, oy, -tr.cp1x, tr.cp1y, -tr.cp2x, tr.cp2y, -tr.ex, tr.ey, p);
+      const glow = ctx.createRadialGradient(px, py, 0, px, py, 7.5);
+      glow.addColorStop(0, `rgba(${amberRgb}, ${0.65 * normHabit})`);
+      glow.addColorStop(1, `rgba(${amberRgb}, 0)`);
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(px, py, 9, 0, Math.PI * 2);
+      ctx.arc(px, py, 7.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    ctx.fillStyle = `rgba(${greenRgb}, ${0.58 + strength * 0.42})`;
+    ctx.fillStyle = `rgba(${amberRgb}, ${0.38 + strength * 0.56})`;
     ctx.beginPath();
-    ctx.arc(tr.ex, tr.ey, 2.2 + strength * 1.4, 0, Math.PI * 2);
+    ctx.arc(-tr.ex, tr.ey, 2.0 + strength * 1.4, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Refined optical aperture origin ring (soft slate-sage in Light, cream-sage in Dark — no stark black dot!)
+  // RIGHT HEMISPHERE: Chosen / Rewired path
+  for (let i = 0; i < baseTracts.length; i++) {
+    const tr = baseTracts[i];
+    const unlocked = normChosen >= tr.req || i === 0;
+    const strength = unlocked
+      ? i === 0
+        ? Math.max(0.28, normChosen)
+        : clamp(0.24 + ((normChosen - tr.req) / 0.25) * 0.76, 0.24, 1)
+      : 0.16;
+
+    ctx.strokeStyle = `rgba(${greenRgb}, ${0.12 * strength})`;
+    ctx.lineWidth = 4.6 + strength * 5.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.bezierCurveTo(tr.cp1x, tr.cp1y, tr.cp2x, tr.cp2y, tr.ex, tr.ey);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(${greenRgb}, ${0.26 + strength * 0.68})`;
+    ctx.lineWidth = 1.2 + strength * 2.0;
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.bezierCurveTo(tr.cp1x, tr.cp1y, tr.cp2x, tr.cp2y, tr.ex, tr.ey);
+    ctx.stroke();
+
+    if (normChosen > 0.1 && unlocked) {
+      const p = (t * (0.28 + i * 0.03) + i * 0.19) % 1;
+      const [px, py] = cPoint(ox, oy, tr.cp1x, tr.cp1y, tr.cp2x, tr.cp2y, tr.ex, tr.ey, p);
+      const glow = ctx.createRadialGradient(px, py, 0, px, py, 8.5);
+      glow.addColorStop(0, `rgba(${goldRgb}, ${0.84 * strength})`);
+      glow.addColorStop(1, `rgba(${goldRgb}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(px, py, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = `rgba(${greenRgb}, ${0.36 + strength * 0.62})`;
+    ctx.beginPath();
+    ctx.arc(tr.ex, tr.ey, 2.0 + strength * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle corpus callosum / optical aperture choice origin
+  ctx.fillStyle = isDark ? "#151B20" : "#FAF8F2";
+  ctx.beginPath();
+  ctx.arc(ox, oy, 8.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = isDark ? "rgba(220, 228, 224, 0.35)" : "rgba(51, 84, 109, 0.45)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(ox, oy, 8.2 + Math.sin(t * 1.4) * 1.1, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.fillStyle = isDark ? "#EFECE6" : "#33546D";
   ctx.beginPath();
-  ctx.arc(ox, oy, 3.8, 0, Math.PI * 2);
+  ctx.arc(ox, oy, 3.6, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = `rgba(${greenRgb}, 0.65)`;
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.arc(ox, oy, 8.5 + Math.sin(t * 1.4) * 1.4, 0, Math.PI * 2);
-  ctx.stroke();
+
+  // Whisper-quiet hemisphere labels seated cleanly beneath each lobe
+  const shortHabit = habitName.length > 14 ? `${habitName.slice(0, 12)}…` : habitName;
+  ctx.font = '600 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  ctx.fillStyle = `rgba(${amberRgb}, ${0.72 + normHabit * 0.24})`;
+  ctx.fillText(`${shortHabit} loop`, -64, 88);
+  ctx.fillStyle = `rgba(${greenRgb}, ${0.72 + normChosen * 0.24})`;
+  ctx.fillText("Chosen path", 64, 88);
 
   ctx.restore();
 }
@@ -913,7 +1121,7 @@ export function PathwaysArtwork({
       } else if (artwork === "coastal_rail") {
         renderCoastalRail(ctx, w, h, elapsed, snapshot, isDark);
       } else {
-        renderNeuralHorizon(ctx, w, h, elapsed, snapshot, isDark);
+        renderNeuralHorizon(ctx, w, h, elapsed, snapshot, isDark, habitName);
       }
 
       ctx.restore();
@@ -927,7 +1135,7 @@ export function PathwaysArtwork({
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [snapshot, artwork, theme]);
+  }, [snapshot, artwork, theme, habitName]);
 
   const ariaScene =
     artwork === "valley_path"
