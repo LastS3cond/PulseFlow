@@ -100,6 +100,15 @@ export default function LoginPage() {
             </button>
           </div>
         </form>
+
+        <div className="mt-6 text-center">
+          <a
+            href="/demo"
+            className="text-xs font-mono text-muted hover:text-main underline underline-offset-4 transition-colors"
+          >
+            Preview New UI/UX Demo →
+          </a>
+        </div>
       </div>
     </div>
   );

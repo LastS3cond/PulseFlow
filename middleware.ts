@@ -8,6 +8,8 @@ export async function middleware(request: NextRequest) {
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api/auth") ||
+    pathname === "/demo" ||
+    pathname.startsWith("/demo/") ||
     pathname === "/manifest.json" ||
     pathname === "/favicon.ico" ||
     pathname === "/icon.svg" ||

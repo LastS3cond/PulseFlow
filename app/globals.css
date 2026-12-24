@@ -70,3 +70,47 @@ body {
   border: 1.5px solid #ffffff;
   box-shadow: 0 0 0 1px #000000;
 }
+
+/* =====================================================================
+   Hebb Matte Editorial Design System (Strictly Scoped — Zero Classic Impact)
+   ===================================================================== */
+.hebb-light {
+  --hebb-outer-bg: #e7e1d4;
+  --hebb-canvas: #f5f0e6;
+  --hebb-surface-elevated: #fbf8f2;
+  --hebb-surface-recessed: #ede7da;
+  --hebb-border: #d9d2c4;
+  --hebb-ink: #1a1f1c;
+  --hebb-ink-secondary: #4f5852;
+  --hebb-ink-tertiary: #5b645d;
+  --hebb-green: #1f6849;
+  --hebb-amber: #9a5a12;
+  --hebb-red: #a3362e;
+  --hebb-red-plus: #7a2127;
+  --hebb-slate: #33546d;
+  --hebb-serif: "Iowan Old Style", "New York", "Palatino Linotype", Georgia, serif;
+}
+
+.hebb-dark {
+  --hebb-outer-bg: #0b0e11;
+  --hebb-canvas: #12161a;
+  --hebb-surface-elevated: #191f25;
+  --hebb-surface-recessed: #20272f;
+  --hebb-border: #262f38;
+  --hebb-ink: #efece6;
+  --hebb-ink-secondary: #98a2a8;
+  --hebb-ink-tertiary: #8c979e;
+  --hebb-green: #54b88a;
+  --hebb-amber: #df9c48;
+  --hebb-red: #e06b62;
+  --hebb-red-plus: #ef8f87;
+  --hebb-slate: #86acc8;
+  --hebb-serif: "Iowan Old Style", "New York", "Palatino Linotype", Georgia, serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hebb-breathe-ring {
+    animation: none;
+  }
+}
+
